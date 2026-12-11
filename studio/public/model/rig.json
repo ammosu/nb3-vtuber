@@ -1377,6 +1377,50 @@
       },
       "visible": true,
       "opacity": 1
+    },
+    {
+      "id": "peaceFore_L",
+      "name": "Gesture peaceFore_L",
+      "nameZh": "左手比V・前臂與手",
+      "group": "body",
+      "zIndex": 61,
+      "pivot": [
+        0.7487054367201424,
+        0.4511204056671994
+      ],
+      "meshCols": 6,
+      "meshRows": 8,
+      "src": "./model/parts/peaceFore_L.png",
+      "bounds": {
+        "x": 566,
+        "y": 304,
+        "w": 173,
+        "h": 420
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "thumbFore_L",
+      "name": "Gesture thumbFore_L",
+      "nameZh": "左手比讚・前臂與手",
+      "group": "body",
+      "zIndex": 62,
+      "pivot": [
+        0.7000456773618537,
+        0.5083098390365405
+      ],
+      "meshCols": 6,
+      "meshRows": 8,
+      "src": "./model/parts/thumbFore_L.png",
+      "bounds": {
+        "x": 516,
+        "y": 390,
+        "w": 261,
+        "h": 359
+      },
+      "visible": true,
+      "opacity": 1
     }
   ],
   "waveArm": {
@@ -1390,6 +1434,26 @@
     "restBend": 0.11314025271600564,
     "upper0": 0.1447417478327335,
     "bend0": 1.3643768061509849
+  },
+  "gestArm": {
+    "peace": {
+      "restUpper": 0.2855631340137391,
+      "restBend": 0.11314025271600564,
+      "upper0": 0.6869278670796019,
+      "bend0": 2.1123934046469977
+    },
+    "thumb": {
+      "restUpper": 0.2855631340137391,
+      "restBend": 0.11314025271600564,
+      "upper0": 0.2903229646257881,
+      "bend0": 2.3637934231717725
+    },
+    "chin": {
+      "restUpper": 0.2855631340137391,
+      "restBend": 0.11314025271600564,
+      "upper0": 0.40184531189009914,
+      "bend0": 0.10890547721225069
+    }
   },
   "bangsShadowOpacity": 0.12,
   "bangsShadowDy": 4.0

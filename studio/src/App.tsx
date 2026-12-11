@@ -21,7 +21,7 @@ import { AudioLipSyncAnalyzer, WebcamFaceTracker } from './engine/faceTracker';
 import { ArmController, type ArmSide } from './engine/armControl';
 import { GestureController, type GestureName } from './engine/gestureControl';
 import { ArmTracker } from './engine/armTracker';
-import { HandGestureDetector } from './engine/handGesture';
+import { HandGestureDetector, type HandShape } from './engine/handGesture';
 import { TopToolbar } from './components/TopToolbar';
 import { TrackingDock } from './components/TrackingDock';
 import { InspectorPanel } from './components/InspectorPanel';
@@ -150,6 +150,10 @@ export function App() {
   const armTrackerRef = useRef<ArmTracker>(new ArmTracker());
   const handGestureRef = useRef<HandGestureDetector>(new HandGestureDetector());
   const camGestureOnRef = useRef(false);
+  // 手形圖原本畫的手臂角度：鏡頭認到比 V 但手臂沒追到時（手在胸前），就擺這個姿勢
+  const shapePoseRef = useRef<Partial<Record<HandShape, { raise: number; elbow: number }>>>({});
+  // 除錯用：直接指定手形（__studioDemo.setHandShapeOverride），搭配 setArmOverride 測試
+  const shapeOverrideRef = useRef<{ L: HandShape | null; R: HandShape | null }>({ L: null, R: null });
   const [handTracking, setHandTracking] = useState(false);
   const handTrackingRef = useRef(false);
   handTrackingRef.current = handTracking;
@@ -279,6 +283,10 @@ export function App() {
           const r = 0.06;
           armRef.current.setWavePose(r, (wa.upper0 + wa.bend0 - wa.restUpper - wa.restBend - r * 1.4) / 2.45);
         }
+        for (const g of ['peace', 'thumb'] as const) {
+          const ga = data.gestArm?.[g];
+          if (ga) shapePoseRef.current[g] = { raise: 0.06, elbow: (ga.upper0 + ga.bend0 - ga.restUpper - ga.restBend - 0.06 * 1.4) / 2.45 };
+        }
         if (data.midArm) {
           const ma = data.midArm;
           gestureRef.current.setMidPose(0.06, (ma.upper0 + ma.bend0 - ma.restUpper - ma.restBend - 0.06 * 1.4) / 2.45);
@@ -360,6 +368,10 @@ export function App() {
       setArmOverride: (side: 'L' | 'R', pose: { raise: number; elbow: number } | null) => {
         armOverrideRef.current[side] = pose;
       },
+      setHandShapeOverride: (side: 'L' | 'R', shape: HandShape | null) => {
+        shapeOverrideRef.current[side] = shape;
+      },
+      getGestureDebug: () => handGestureRef.current.debug,
       setMockTracking: (
         payload: {
           enabled: boolean;
@@ -596,14 +608,30 @@ export function App() {
         videoRef.current
       ) {
         const hands = armTrackerRef.current.step(videoRef.current, now, trackingConfigRef.current.mirror);
-        // 鏡頭認到比 V／比讚／托腮：交給手勢差分（右手），手臂追蹤先放手，免得另一隻手跟著舉
-        const camGesture = handGestureRef.current.isReady()
-          ? handGestureRef.current.step(videoRef.current, now, trackerRef.current.getLandmarks())
-          : null;
-        gestureRef.current.hold(camGesture, now);
+        const cam = handGestureRef.current.isReady()
+          ? handGestureRef.current.step(
+              videoRef.current,
+              now,
+              trackerRef.current.getLandmarks(),
+              armTrackerRef.current.getPoints(),
+              trackingConfigRef.current.mirror
+            )
+          : { L: null, R: null, chin: false };
         camGestureOnRef.current = true;
-        armRef.current.setTracked('L', camGesture ? null : hands.L);
-        armRef.current.setTracked('R', camGesture ? null : hands.R);
+        // 托腮：固定姿勢（右手貼下巴），手臂追蹤先放手，免得另一隻手跟著舉
+        gestureRef.current.hold(cam.chin ? 'chin' : null, now);
+        if (cam.chin) {
+          armRef.current.setTracked('L', null);
+          armRef.current.setTracked('R', null);
+          rendererRef.current?.setHandShape(null, null);
+        } else {
+          // 比 V／比讚：左右手各自換手形，手臂照樣跟著追蹤；手臂沒追到（手在胸前）就擺手形圖原本的角度
+          for (const side of ['L', 'R'] as const) {
+            const shape = cam[side];
+            armRef.current.setTracked(side, hands[side] ?? (shape ? shapePoseRef.current[shape] ?? null : null));
+          }
+          rendererRef.current?.setHandShape(cam.L, cam.R);
+        }
       } else {
         if (camGestureOnRef.current) {
           // 關掉追手時，鏡頭觸發的手勢一併放下
@@ -613,6 +641,7 @@ export function App() {
         }
         armRef.current.setTracked('L', armOverrideRef.current.L);
         armRef.current.setTracked('R', armOverrideRef.current.R);
+        rendererRef.current?.setHandShape(shapeOverrideRef.current.L, shapeOverrideRef.current.R);
       }
       // 手勢：出手／收手時接管右手
       const gest = gestureRef.current.update(now);

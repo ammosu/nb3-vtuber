@@ -522,9 +522,13 @@ WAVE.update(MID)
 # 手勢（按鍵／鏡頭觸發）：只做右手；上臂放頭髮後面，前臂＋手放最上層（才能擋在臉旁、下巴下）
 GESTURES = ("peace", "thumb", "chin")
 GEST_FRONT = {"chin"}  # 整隻手臂擋在身體與頭髮前面的手勢，上臂也放最上層
+GEST_MIRROR = {"peace", "thumb"}  # 鏡頭追手時，這兩種手形可以換到任一隻手（前臂＋手跟著手臂追蹤）
 GEST = {}
+GEST_META = {}
 for _g in GESTURES:
-    GEST.update(_pose_set(_g, mirror=False)[0])
+    _o, _m = _pose_set(_g, mirror=_g in GEST_MIRROR)
+    GEST.update(_o)
+    GEST_META[_g] = _m
 
 ear_R, ear_L = split_lr(L["ears"])
 side_R, side_L = split_lr(L["hair_sides"])
@@ -581,6 +585,7 @@ layers = [
     ("hair_side_R", side_R, 10), ("hair_side_L", side_L, 10), ("hair_bangs", bangs, 10), ("ahoge", ahoge, 8),
     *[(f"{g}Upper_R", GEST[f"{g}Upper_R"][0], 10) for g in GESTURES if f"{g}Upper_R" in GEST and g in GEST_FRONT],
     *[(f"{g}Fore_R", GEST[f"{g}Fore_R"][0], 10) for g in GESTURES if f"{g}Fore_R" in GEST],
+    *[(f"{g}Fore_L", GEST[f"{g}Fore_L"][0], 10) for g in GESTURES if f"{g}Fore_L" in GEST],
 ]
 if NO_BAG:
     layers = [t for t in layers if t[0] != "hip_pouch_ribbon_L"]
@@ -685,6 +690,7 @@ ZH = {
     "midUpper_L": "左手抬到一半・上臂", "midFore_L": "左手抬到一半・前臂", "midHand_L": "左手抬到一半・手掌",
     "peaceUpper_R": "比V・上臂", "peaceFore_R": "比V・前臂與手", "thumbUpper_R": "比讚・上臂", "thumbFore_R": "比讚・前臂與手",
     "chinUpper_R": "托腮・上臂", "chinFore_R": "托腮・前臂與手",
+    "peaceFore_L": "左手比V・前臂與手", "thumbFore_L": "左手比讚・前臂與手",
     "body_inner": "襯衫、脖子與腿", "neck_shadow": "下巴頸部陰影", "skirt_pleated": "咖啡色 A 字裙",
     "jacket_torso": "鼠尾草綠針織外套", "hip_pouch_ribbon_L": "帆布斜背包", "ear_R": "右耳", "ear_L": "左耳",
     "face_base": "臉部底模（無五官）", "nose": "鼻子",
@@ -719,6 +725,8 @@ if WAVE_META:
     manifest["waveArm"] = WAVE_META
 if MID_META:
     manifest["midArm"] = MID_META
+if GEST_META:
+    manifest["gestArm"] = GEST_META
 if BANGS_SHADOW:
     _o, _dy = (float(v) for v in BANGS_SHADOW.split(","))
     manifest.update(bangsShadowOpacity=_o, bangsShadowDy=_dy)

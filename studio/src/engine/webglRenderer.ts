@@ -174,6 +174,34 @@ export class Live2DWebGLRenderer {
   public setGesture(show: string | null, settle: number): void {
     this.gesture = { show, settle };
   }
+  private handShape: Record<'L' | 'R', string | null> = { L: null, R: null };
+  private skinOn: Record<'L' | 'R', boolean> = { L: false, R: false };
+
+  /** 鏡頭認到的手形（peace／thumb／null）：只換前臂＋手的圖，手臂照樣跟著追蹤 */
+  public setHandShape(L: string | null, R: string | null): void {
+    this.handShape = { L, R };
+  }
+
+  /**
+   * 這一側目前要不要換成手形圖。手形圖是手指朝上畫的，
+   * 前臂角度離原圖太遠（例如手垂下還比 V）就換回一般的手，進出角度有遲滯避免閃爍。
+   */
+  private handSkin(p: ParamValues, manifest: RigManifest, isLeft: boolean): string | null {
+    const side = isLeft ? 'L' : 'R';
+    const g = this.handShape[side];
+    const ga = g ? manifest.gestArm?.[g] : undefined;
+    const wa = manifest.waveArm;
+    if (!g || !ga || !wa || !this.partMap.has(g + 'Fore_' + side) || (side === 'R' && this.gesture.show)) {
+      this.skinOn[side] = false;
+      return null;
+    }
+    const raise = Math.max(-0.3, Math.min(1, isLeft ? p.ParamArmRaiseL : p.ParamArmRaiseR));
+    const elbow = isLeft ? p.ParamElbowL : p.ParamElbowR;
+    const fore = wa.restUpper + raise * 1.4 + wa.restBend + elbow * 2.45;
+    const d = Math.abs(fore - (ga.upper0 + ga.bend0));
+    this.skinOn[side] = d < (this.skinOn[side] ? 1.05 : 0.95);
+    return this.skinOn[side] ? g : null;
+  }
   private parts: LoadedPart[] = [];
   private partMap = new Map<string, LoadedPart>();
   private disposed = false;
@@ -443,7 +471,9 @@ export class Live2DWebGLRenderer {
     const GEST = ['peace', 'thumb', 'chin'];
     const gName = GEST.find((g) => id.startsWith(g + 'Upper') || id.startsWith(g + 'Fore'));
     if (gName) {
-      opacity *= this.gesture.show === gName && this.partMap.has(gName + 'Fore_R') ? 1 : 0;
+      const fixed = this.gesture.show === gName && id.endsWith('_R') && this.partMap.has(gName + 'Fore_R');
+      const skin = id.includes('Fore') && this.handSkin(p, manifest, id.endsWith('_L')) === gName;
+      opacity *= fixed || skin ? 1 : 0;
     } else if (this.gesture.show && this.partMap.has(this.gesture.show + 'Fore_R') && id.endsWith('_R') &&
       (id.startsWith('wave') || id.startsWith('mid') || id.startsWith('arm_') || id.startsWith('forearm_'))) {
       opacity = 0;
@@ -452,6 +482,7 @@ export class Live2DWebGLRenderer {
       // 上臂三組共用垂下那隻（差分的上臂常被畫成貼著身體，換圖時會像突然變小）；差分只換前臂與手掌
       if (id.startsWith('arm_')) opacity *= 1;
       else if (id.includes('Upper')) opacity = 0;
+      else if (this.handSkin(p, manifest, id.endsWith('_L'))) opacity = 0; // 這隻手換成手形圖了
       else opacity *= id.startsWith('wave') ? w.wave : id.startsWith('mid') ? w.mid : w.rest;
     }
     let ledGlow = 0;
@@ -730,7 +761,7 @@ export class Live2DWebGLRenderer {
         y -= Math.abs(p.ParamRibbonSway) * 6.5 * tipPow;
         [x, y] = rotate2D(x, y, rootX, rootY, p.ParamRibbonSway * 0.16);
         [x, y] = evalBodyPoint(x, y, 0.96, true);
-      } else if (/^(peace|thumb|chin)(Upper|Fore)_R$/.test(id)) {
+      } else if (/^(peace|thumb|chin)(Upper|Fore)_R$/.test(id) && this.gesture.show === id.replace(/(Upper|Fore)_R$/, '')) {
         // 手勢差分：整隻手臂跟著身體走，前臂繞手肘做一點「落定」
         const g = id.replace(/(Upper|Fore)_R$/, '');
         const up = this.partMap.get(g + 'Upper_R');
@@ -745,9 +776,11 @@ export class Live2DWebGLRenderer {
         const [rx, ry] = rotate2D(x - shX, y - shY, 0, 0, shRoll);
         x = liveShX + rx;
         y = liveShY + ry;
-      } else if (id === 'arm_R' || id === 'arm_L' || id === 'forearm_R' || id === 'forearm_L' || id.startsWith('wave') || id.startsWith('mid')) {
+      } else if (id === 'arm_R' || id === 'arm_L' || id === 'forearm_R' || id === 'forearm_L' || id.startsWith('wave') || id.startsWith('mid') || /^(peace|thumb)Fore_[LR]$/.test(id)) {
         const isLeft = id.endsWith('_L');
-        const P = id.startsWith('wave') ? 'wave' : id.startsWith('mid') ? 'mid' : '';
+        // 手形圖（比 V／比讚）跟揮手差分一樣：接在垂下那隻手的手肘上，跟著追蹤的角度轉
+        const gP = /^(peace|thumb)Fore/.exec(id)?.[1];
+        const P = gP ?? (id.startsWith('wave') ? 'wave' : id.startsWith('mid') ? 'mid' : '');
         const isWave = P !== '';
         const sfx = isLeft ? '_L' : '_R';
         const isHand = isWave && id.startsWith(P + 'Hand');
@@ -764,7 +797,7 @@ export class Live2DWebGLRenderer {
         // 抬手：上臂繞肩膀往外最多約 80°；彎手肘：前臂繞手肘往上最多約 140°
         const raise = Math.max(-0.3, Math.min(1, isLeft ? p.ParamArmRaiseL : p.ParamArmRaiseR));
         const elbow = isLeft ? p.ParamElbowL : p.ParamElbowR;
-        const wa = P === 'mid' ? manifest.midArm : manifest.waveArm;
+        const wa = gP ? manifest.gestArm?.[gP] : P === 'mid' ? manifest.midArm : manifest.waveArm;
         // 揮手差分本身已經是舉手的姿勢：只轉「目前角度 − 圖上的角度」
         // 差分前臂：先繞自己的手肘轉到「垂下的上臂＋目前彎曲」該有的角度，再平移到垂下那隻手的手肘
         const raiseRad = raise * 1.4 * sideSign;

@@ -115,6 +115,8 @@ export interface RigManifest {
   waveArm?: { restUpper: number; restBend: number; upper0: number; bend0: number };
   /** 手抬到一半的差分（mid* 部件），格式同 waveArm */
   midArm?: { restUpper: number; restBend: number; upper0: number; bend0: number };
+  /** 手勢差分（peace／thumb 可接在追蹤的手臂上，chin 只做固定姿勢） */
+  gestArm?: Record<string, { restUpper: number; restBend: number; upper0: number; bend0: number }>;
   eyeLCenter: [number, number];
   eyeRCenter: [number, number];
   mouthCenter: [number, number];
