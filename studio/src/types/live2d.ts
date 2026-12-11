@@ -113,6 +113,8 @@ export interface RigManifest {
   bangsShadowDy?: number;
   /** 舉手揮手差分的原生角度（弧度，角色右手慣例：0 = 垂下，正 = 往外）；有這組才會用 wave* 部件 */
   waveArm?: { restUpper: number; restBend: number; upper0: number; bend0: number };
+  /** 手抬到一半的差分（mid* 部件），格式同 waveArm */
+  midArm?: { restUpper: number; restBend: number; upper0: number; bend0: number };
   eyeLCenter: [number, number];
   eyeRCenter: [number, number];
   mouthCenter: [number, number];

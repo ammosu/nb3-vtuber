@@ -142,6 +142,8 @@ export function App() {
   const trackerRef = useRef<WebcamFaceTracker>(new WebcamFaceTracker());
   const audioRef = useRef<AudioLipSyncAnalyzer>(new AudioLipSyncAnalyzer());
   const armRef = useRef<ArmController>(new ArmController());
+  // 除錯用：直接指定手臂姿勢（__studioDemo.setArmOverride），會取代追手的結果
+  const armOverrideRef = useRef<{ L: { raise: number; elbow: number } | null; R: { raise: number; elbow: number } | null }>({ L: null, R: null });
   const armTrackerRef = useRef<ArmTracker>(new ArmTracker());
   const [handTracking, setHandTracking] = useState(false);
   const handTrackingRef = useRef(false);
@@ -268,7 +270,9 @@ export function App() {
         if (data.waveArm) {
           // 揮手停在差分圖本身的角度（上臂稍微再往外一點）
           const wa = data.waveArm;
-          armRef.current.setWavePose((wa.upper0 - wa.restUpper) / 1.4 + 0.06, (wa.bend0 - wa.restBend) / 2.45);
+          // 上臂共用垂下那隻，只稍微往外抬；前臂彎到跟差分圖一樣的絕對角度
+          const r = 0.06;
+          armRef.current.setWavePose(r, (wa.upper0 + wa.bend0 - wa.restUpper - wa.restBend - r * 1.4) / 2.45);
         }
         const initialParts: Record<string, { visible: boolean; opacity: number }> = {};
         for (const p of data.parts) {
@@ -340,6 +344,9 @@ export function App() {
   useEffect(() => {
     const win = window as unknown as Record<string, unknown>;
     win.__studioDemo = {
+      setArmOverride: (side: 'L' | 'R', pose: { raise: number; elbow: number } | null) => {
+        armOverrideRef.current[side] = pose;
+      },
       setMockTracking: (
         payload: {
           enabled: boolean;
@@ -579,8 +586,8 @@ export function App() {
         armRef.current.setTracked('L', hands.L);
         armRef.current.setTracked('R', hands.R);
       } else {
-        armRef.current.setTracked('L', null);
-        armRef.current.setTracked('R', null);
+        armRef.current.setTracked('L', armOverrideRef.current.L);
+        armRef.current.setTracked('R', armOverrideRef.current.R);
       }
       const arms = armRef.current.update(dt, now);
       for (const side of ['L', 'R'] as const) {

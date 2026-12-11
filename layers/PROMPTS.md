@@ -23,3 +23,9 @@ Original anime character design for a VTuber Live2D rigging master sheet. A chee
 - `wave_fore.png`：Output ONLY the FOREARM … At the elbow end, close the sleeve with a smooth rounded elbow cap …
 
 `build_rig.py` 拆成 waveUpper／waveFore／waveHand（左手鏡像），rig.json 的 `waveArm` 記錄兩組圖的原生角度；前臂舉過水平後引擎從垂下的手換成這組。
+
+## 抬到一半差分（mid/，2026-12-11，pang2258 帳號）
+- `mid_master.png`（上傳 master；同一對話第二次）：… caught at the very START of raising her hand: the upper arm hangs straight down beside her body; the elbow is bent at a right angle at waist height; the forearm points straight OUT to the side, HORIZONTAL … the open relaxed hand turns so the palm half faces the viewer …（第一次手抬太高、前臂約 45°，太接近舉手，沒用）
+- `mid_arm.png`、`mid_fore.png`、`mid_hand.png`：同 wave 的三種拆法。皆 0 px 對齊。
+
+引擎依前臂角度在「垂下／抬到一半／舉手」三組間硬切換（有遲滯，不做半透明交疊）；上臂三組都用垂下那隻，差分只換前臂與手掌並接在同一個手肘上。

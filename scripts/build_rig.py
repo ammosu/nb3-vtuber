@@ -98,7 +98,7 @@ def to_canvas(x, y):
     return x * SCALE - OFF_X, y * SCALE - OFF_Y
 
 
-def to_canvas_img(a):
+def to_canvas_img(a, pad=0):
     im = Image.fromarray(a)
     nw, nh = round(W2 * SCALE), round(H2 * SCALE)
     # 預乘 alpha 再縮，避免邊緣發黑
@@ -108,12 +108,12 @@ def to_canvas_img(a):
     al = big[..., 3:4]
     big[..., :3] = np.where(al > 0, big[..., :3] * 255 / np.maximum(al, 1), 0)
     big = big.clip(0, 255).astype(np.uint8)
-    canvas = np.zeros((CH, CW, 4), np.uint8)
-    ox, oy = round(OFF_X), round(OFF_Y)
+    canvas = np.zeros((CH + 2 * pad, CW + 2 * pad, 4), np.uint8)
+    ox, oy = round(OFF_X) - pad, round(OFF_Y) - pad
     sx0, sy0 = max(0, ox), max(0, oy)
     dx0, dy0 = max(0, -ox), max(0, -oy)
-    w = min(nw - sx0, CW - dx0)
-    h = min(nh - sy0, CH - dy0)
+    w = min(nw - sx0, CW + 2 * pad - dx0)
+    h = min(nh - sy0, CH + 2 * pad - dy0)
     canvas[dy0:dy0 + h, dx0:dx0 + w] = big[sy0:sy0 + h, sx0:sx0 + w]
     del im
     return canvas
@@ -122,17 +122,21 @@ def to_canvas_img(a):
 saved = {}
 
 
+OVER = 160  # 部件可以超出畫布這麼多 px（手伸出去時指尖不會被切掉）
+
+
 def save(pid, a2k, pad=8):
-    c = to_canvas_img(a2k)
+    c = to_canvas_img(a2k, OVER)
     m = c[..., 3] > 6
     if not m.any():
         print("  !! 空圖層", pid)
         return None
     x0, y0, x1, y1 = bbox(m)
     x0, y0 = max(0, x0 - pad), max(0, y0 - pad)
-    x1, y1 = min(CW - 1, x1 + pad), min(CH - 1, y1 + pad)
+    x1, y1 = min(c.shape[1] - 1, x1 + pad), min(c.shape[0] - 1, y1 + pad)
     Image.fromarray(c[y0:y1 + 1, x0:x1 + 1]).save(PARTS / f"{pid}.png")
-    saved[pid] = {"src": f"./{OUT.name}/parts/{pid}.png", "bounds": {"x": int(x0), "y": int(y0), "w": int(x1 - x0 + 1), "h": int(y1 - y0 + 1)}}
+    saved[pid] = {"src": f"./{OUT.name}/parts/{pid}.png",
+                  "bounds": {"x": int(x0 - OVER), "y": int(y0 - OVER), "w": int(x1 - x0 + 1), "h": int(y1 - y0 + 1)}}
     return saved[pid]
 
 
@@ -373,11 +377,12 @@ if (SRC / "forearms.png").exists():
 # 舉手揮手的差分（有 wave/ 三張才做）：NB3 依主圖重畫「右手舉起、手掌朝前」，再拆成
 # wave_arm（整隻舉起的手）、wave_fore（前臂＋手，手肘端是圓弧蓋）、wave_hand（只有手掌，手腕往袖口裡延伸）。
 # 拆成上臂／前臂／手掌三層，左手用鏡像。角度慣例（角色右手）：0 = 垂直往下，正 = 往畫面左（往外）。
-WAVE = {}
-WAVE_META = None
-if all((SRC / "wave" / f"{n}.png").exists() for n in ("wave_arm", "wave_hand")):
-    _wl = lambda n: np.asarray(Image.open(SRC / "wave" / f"{n}.png").convert("RGBA")).copy()
-    _WA, _WH = _wl("wave_arm"), _wl("wave_hand")
+def _pose_set(P):
+    """舉手類差分：layers/<P>/<P>_arm, _hand（, _fore）→ <P>Upper/Fore/Hand_R/L 部件＋原生角度。"""
+    if not all((SRC / P / f"{P}_{n}.png").exists() for n in ("arm", "hand")):
+        return {}, None
+    _wl = lambda n: np.asarray(Image.open(SRC / P / f"{P}_{n}.png").convert("RGBA")).copy()
+    _WA, _WH = _wl("arm"), _wl("hand")
     _am, _hm = _WA[..., 3] > 100, _WH[..., 3] > 100
     # V 字的分岔線：分岔點＝最低一列有兩段的位置，連到手肘最底點；線的外側（角色右手＝畫面左）是前臂
     if True:
@@ -389,39 +394,51 @@ if all((SRC / "wave" / f"{n}.png").exists() for n in ("wave_arm", "wave_hand")):
                 _k = np.nonzero(np.diff(_r_) > 3)[0][0]
                 _rows.append((_y, (_r_[_k] + _r_[_k + 1]) / 2))
                 break
-        _cy, _cx = _rows[0]
-        _bx = float(np.nonzero(_am[_ay1 - 2])[0].mean())
-        _by = float(_ay1)
-        _Yg, _Xg = np.mgrid[0:H2, 0:W2]
-        _side = (_Xg - _bx) * (_cy - _by) - (_Yg - _by) * (_cx - _bx)  # 正 = 線的一側
-        _left = _side > 0 if (0 - _bx) * (_cy - _by) - 0 * (_cx - _bx) > 0 else _side < 0
-    if (SRC / "wave" / "wave_fore.png").exists():
-        _WF = _wl("wave_fore")
+        _left = None
+        if _rows:
+            _cy, _cx = _rows[0]
+            _bx = float(np.nonzero(_am[_ay1 - 2])[0].mean())
+            _by = float(_ay1)
+            _Yg, _Xg = np.mgrid[0:H2, 0:W2]
+            _side = (_Xg - _bx) * (_cy - _by) - (_Yg - _by) * (_cx - _bx)  # 正 = 線的一側
+            _left = _side > 0 if (0 - _bx) * (_cy - _by) - 0 * (_cx - _bx) > 0 else _side < 0
+    if (SRC / P / f"{P}_fore.png").exists():
+        _WF = _wl("fore")
     else:
         _WF = _WA.copy()
         _WF[~_left] = 0
-        print(f"wave: 前臂用切線拆（分岔 {_cx:.0f},{_cy} → 手肘底 {_bx:.0f},{_by:.0f}）")
+        print(f"{P}: 前臂用切線拆（分岔 {_cx:.0f},{_cy} → 手肘底 {_bx:.0f},{_by:.0f}）")
     _fm = _WF[..., 3] > 100
     # 手肘：前臂圖層最下方那段裡，離邊緣最遠（圓弧蓋圓心）且最靠下的點
     _dt = ndi.distance_transform_edt(_fm)
     _fx0, _fy0, _fx1, _fy1 = bbox(_fm)
     _r = float(np.percentile(_dt[_fm], 99.5))
-    _band = _fm & (np.arange(H2)[:, None] > _fy1 - 3 * _r) & (_dt > 0.85 * _r)
-    _ys, _xs = np.nonzero(_band)
-    _i = np.argmax(_ys)
+    # 手腕：手掌圖層藏在袖口裡的那截（手臂圖上那裡是黑色袖口）的中心；找不到就用手掌最下面 18%
+    _stub = _hm & _fm & (lum(_WA) < 90)
+    if _stub.sum() > 50:
+        _ys, _xs = np.nonzero(_stub)
+    else:
+        _hy0, _hy1 = bbox(_hm)[1], bbox(_hm)[3]
+        _ys, _xs = np.nonzero(_hm & (np.arange(H2)[:, None] > _hy1 - 0.18 * (_hy1 - _hy0)))
+    _wx, _wy = float(_xs.mean()), float(_ys.mean())
+    # 手肘：前臂圖層裡夠粗（圓弧蓋圓心附近）且離手腕最遠的點
+    _ys, _xs = np.nonzero(_fm & (_dt > 0.85 * _r))
+    _i = np.argmax(np.hypot(_xs - _wx, _ys - _wy))
     _ex, _ey = float(_xs[_i]), float(_ys[_i])
-    if not (SRC / "wave" / "wave_fore.png").exists():
+    if not (SRC / P / f"{P}_fore.png").exists():
         # 切線拆的前臂在手肘處是平的，圓心改用「手肘最底點往上半個袖寬」
         _r = float(np.percentile(_dt[_fm & (np.arange(H2)[:, None] < _cy - 60)], 99.5))
         _ex, _ey = _bx, _by - _r
-    # 手腕：手掌圖層最下面 18% 的中心（藏在袖口裡的那截手腕）
-    _hx0, _hy0, _hx1, _hy1 = bbox(_hm)
-    _ys, _xs = np.nonzero(_hm & (np.arange(H2)[:, None] > _hy1 - 0.18 * (_hy1 - _hy0)))
-    _wx, _wy = float(_xs.mean()), float(_ys.mean())
     # 上臂＝整隻手臂扣掉前臂範圍，再補一個以手肘為圓心的圓蓋
     _Y, _X = np.mgrid[0:H2, 0:W2]
     # 上臂要完整畫到手肘（NB3 的前臂圖會多帶一截上臂；若從上臂扣掉，前臂一擺動就會露出後面的頭髮）
-    _upper = _am & ~_left
+    # V 字（手腕明顯高過手肘，前臂往上折）才用分岔線；L 字（前臂水平）用手肘的垂直面分
+    if _left is not None and (_wy - _ey) < -2 * _r:
+        _upper = _am & ~_left
+    else:
+        # 不是 V 字（前臂沒有往上折）：以手肘為界，前臂方向那一側歸前臂
+        _dx, _dy = _wx - _ex, _wy - _ey
+        _upper = _am & (((_X - _ex) * _dx + (_Y - _ey) * _dy) < 0)
     _upper |= _am & (np.hypot(_X - _ex, _Y - _ey) < _r * 0.98)
     # 肩膀：上臂最上面 40px 的中心（往下 25px）
     _ux0, _uy0, _ux1, _uy1 = bbox(_upper)
@@ -462,9 +479,9 @@ if all((SRC / "wave" / f"{n}.png").exists() for n in ("wave_arm", "wave_hand")):
     _Brest = _ang(_rtx - _rex, _rty - _rey) - _Urest
     _U0 = _ang(_ex - _sx, _ey - _sy)
     _B0 = _ang(_wx - _ex, _wy - _ey) - _U0
-    WAVE_META = {"restUpper": _Urest, "restBend": _Brest, "upper0": _U0, "bend0": _B0}
-    print(f"wave: 肩({_sx:.0f},{_sy:.0f}) 肘({_ex:.0f},{_ey:.0f}) r={_r:.0f} 腕({_wx:.0f},{_wy:.0f}) "
-          f"rest U={np.degrees(_Urest):.0f}° B={np.degrees(_Brest):.0f}°  wave U={np.degrees(_U0):.0f}° B={np.degrees(_B0):.0f}°")
+    _meta = {"restUpper": _Urest, "restBend": _Brest, "upper0": _U0, "bend0": _B0}
+    print(f"{P}: 肩({_sx:.0f},{_sy:.0f}) 肘({_ex:.0f},{_ey:.0f}) r={_r:.0f} 腕({_wx:.0f},{_wy:.0f}) "
+          f"rest U={np.degrees(_Urest):.0f}° B={np.degrees(_Brest):.0f}°  {P} U={np.degrees(_U0):.0f}° B={np.degrees(_B0):.0f}°")
 
     _cx2 = float(chin_x2)
 
@@ -479,11 +496,16 @@ if all((SRC / "wave" / f"{n}.png").exists() for n in ("wave_arm", "wave_hand")):
         return out
 
     _mx = lambda x: 2 * _cx2 - x
-    WAVE = {
-        "waveUpper_R": (_up_img, (_sx, _sy)), "waveHand_R": (_hand_img, (_wx, _wy)), "waveFore_R": (_fore_img, (_ex, _ey)),
-        "waveUpper_L": (_mirror(_up_img), (_mx(_sx), _sy)), "waveHand_L": (_mirror(_hand_img), (_mx(_wx), _wy)),
-        "waveFore_L": (_mirror(_fore_img), (_mx(_ex), _ey)),
-    }
+    return {
+        f"{P}Upper_R": (_up_img, (_sx, _sy)), f"{P}Hand_R": (_hand_img, (_wx, _wy)), f"{P}Fore_R": (_fore_img, (_ex, _ey)),
+        f"{P}Upper_L": (_mirror(_up_img), (_mx(_sx), _sy)), f"{P}Hand_L": (_mirror(_hand_img), (_mx(_wx), _wy)),
+        f"{P}Fore_L": (_mirror(_fore_img), (_mx(_ex), _ey)),
+    }, _meta
+
+WAVE, WAVE_META = _pose_set("wave")
+MID, MID_META = _pose_set("mid")
+WAVE.update(MID)
+
 ear_R, ear_L = split_lr(L["ears"])
 side_R, side_L = split_lr(L["hair_sides"])
 star_R, star_L = split_lr(L["starry"])
@@ -521,7 +543,7 @@ layers = [
     *([("forearm_L", fore_L, 10)] if fore_L is not None else []),
     ("body_inner", BI, 8), ("neck_shadow", neck_shadow(), 6), ("skirt_pleated", L["skirt"], 10),
     ("jacket_torso", L["cardigan"], 10), *([("hip_pouch_ribbon_L", L["bag"], 10)] if "bag" in L else []),
-    *[(pid, WAVE[pid][0], 10) for pid in ("waveUpper_R", "waveHand_R", "waveFore_R", "waveUpper_L", "waveHand_L", "waveFore_L") if pid in WAVE],
+    *[(pid, WAVE[pid][0], 10) for P in ("mid", "wave") for pid in (f"{P}Upper_R", f"{P}Hand_R", f"{P}Fore_R", f"{P}Upper_L", f"{P}Hand_L", f"{P}Fore_L") if pid in WAVE],
     ("ear_R", ear_R, 6), ("ear_L", ear_L, 6), ("face_base", L["face_base_v2"], 10), ("nose", nose_img, 4),
     ("eye_R_sclera", eR["sclera"], 6), ("eye_L_sclera", eL["sclera"], 6),
     ("eye_R_iris", eR["iris"], 6), ("eye_L_iris", eL["iris"], 6),
@@ -607,8 +629,9 @@ parts = []
 for z, (pid, _, _) in enumerate(layers):
     if pid not in saved:
         continue
-    if pid.startswith("wave"):
-        r = {"name": ("Right" if pid.endswith("R") else "Left") + " Waving " + {"Upper": "Upper Arm", "Fore": "Forearm", "Hand": "Hand"}[pid[4:-2]],
+    if pid in WAVE:
+        _P = "wave" if pid.startswith("wave") else "mid"
+        r = {"name": ("Right" if pid.endswith("R") else "Left") + (" Waving " if _P == "wave" else " Half-raised ") + {"Upper": "Upper Arm", "Fore": "Forearm", "Hand": "Hand"}[pid[len(_P):-2]],
              "nameZh": "", "group": "body", "meshCols": 6, "meshRows": 8}
     else:
         r = repo[pid] if pid in repo else {**repo[pid.replace("forearm", "arm")], "name": ("Right" if pid.endswith("R") else "Left") + " Forearm & Hand"}
@@ -632,6 +655,8 @@ ZH = {
     "forearm_R": "右前臂與手", "forearm_L": "左前臂與手",
     "waveUpper_R": "右手揮手・上臂", "waveFore_R": "右手揮手・前臂", "waveHand_R": "右手揮手・手掌",
     "waveUpper_L": "左手揮手・上臂", "waveFore_L": "左手揮手・前臂", "waveHand_L": "左手揮手・手掌",
+    "midUpper_R": "右手抬到一半・上臂", "midFore_R": "右手抬到一半・前臂", "midHand_R": "右手抬到一半・手掌",
+    "midUpper_L": "左手抬到一半・上臂", "midFore_L": "左手抬到一半・前臂", "midHand_L": "左手抬到一半・手掌",
     "body_inner": "襯衫、脖子與腿", "neck_shadow": "下巴頸部陰影", "skirt_pleated": "咖啡色 A 字裙",
     "jacket_torso": "鼠尾草綠針織外套", "hip_pouch_ribbon_L": "帆布斜背包", "ear_R": "右耳", "ear_L": "左耳",
     "face_base": "臉部底模（無五官）", "nose": "鼻子",
@@ -664,6 +689,8 @@ manifest = {
 }
 if WAVE_META:
     manifest["waveArm"] = WAVE_META
+if MID_META:
+    manifest["midArm"] = MID_META
 if BANGS_SHADOW:
     _o, _dy = (float(v) for v in BANGS_SHADOW.split(","))
     manifest.update(bangsShadowOpacity=_o, bangsShadowDy=_dy)
@@ -672,7 +699,7 @@ Image.fromarray(to_canvas_img(L["master"])).save(OUT / "master_front.png")
 print(f"寫出 {len(parts)} 層；chin=({chin_X:.0f},{chin_Y:.0f}) neckBaseY={neck_base_y:.0f} 眼R={eR['center']} 眼L={eL['center']}")
 
 # ---------------------------------------------------------------- 驗證合成圖：左 中性、右 閉眼＋張嘴＋星星眼
-_WAVE_IDS = {"waveUpper_R", "waveHand_R", "waveFore_R", "waveUpper_L", "waveHand_L", "waveFore_L"}
+_WAVE_IDS = set(WAVE)
 neutral_skip = _WAVE_IDS | {"eye_R_closed", "eye_L_closed", "eye_R_starry", "eye_L_starry", "mouth_cavity", "mouth_tongue",
                 "mouth_teeth", "mouth_lip_open", "mouth_pout", "neck_shadow"}
 alt_skip = _WAVE_IDS | {"eye_R_iris", "eye_L_iris", "eye_R_sclera", "eye_L_sclera", "eye_R_highlight_main", "eye_L_highlight_main",

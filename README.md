@@ -46,7 +46,7 @@ https://ammosu.github.io/nb3-vtuber/?obs=1&track=1&hands=1
 3. **組 rig**：`scripts/build_rig.py` 把圖層切成 43 個部件（眼睛細分成眼白、虹膜、高光、睫毛…，嘴巴細分成口腔、牙齒、舌頭…），自動算旋轉中心，輸出 `studio/public/model/`。
 4. **引擎**：`studio/` 改自 [langcore-live2d-studio](https://github.com/Misakago/langcore-live2d-studio)，面捕用 MediaPipe 的 52 個臉部表情參數。
 5. **揮手**：手臂在手肘拆成上臂＋前臂（`layers/forearms.png` 是 NB3 另外拆的前臂，頂端畫成圓弧手肘蓋），引擎加上「抬手」「彎手肘」兩組參數。追手用 MediaPipe Pose 的肩、肘、腕換算角度；手肘在畫面外時，用兩節手臂的反向運動學從肩膀和手腕推回來。
-   - 舉手揮手另外畫了一組差分（`layers/wave/`）：NB3 依主圖重畫「右手舉起、手掌朝前」，再拆成上臂、前臂、手掌三層（左手用鏡像）。前臂舉過水平後，引擎從垂下的手換成這組；揮手時手腕落後半拍甩動，頭和身體也會跟著傾斜。
+   - 抬手另外畫了兩組差分：「抬到一半」（`layers/mid/`，前臂水平、手掌朝上）與「舉手揮手」（`layers/wave/`，手掌朝前）。NB3 依主圖重畫姿勢，再拆成前臂、手掌（左手用鏡像）；上臂三組共用垂下那隻。引擎依前臂角度在三組間切換；揮手時手腕落後半拍甩動，頭和身體也會跟著傾斜，手垂著時也會輕晃。
 
 ![](docs/recompose.jpg)
 

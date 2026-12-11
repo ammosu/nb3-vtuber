@@ -80,6 +80,16 @@ export class ArmController {
     this.tracked[side] = pose;
   }
 
+  /** 手垂著時的小動作：兩手不同步地輕晃，手肘隨呼吸般微彎。 */
+  private idleTarget(side: ArmSide, nowMs: number): ArmPose {
+    const t = nowMs / 1000;
+    const ph = side === 'R' ? 0 : 1.7;
+    return {
+      raise: 0.018 * Math.sin(t * 0.83 + ph) + 0.008 * Math.sin(t * 2.1 + ph * 2.3),
+      elbow: 0.035 + 0.03 * Math.sin(t * 0.61 + ph * 1.3) + 0.01 * Math.sin(t * 1.7 + ph),
+    };
+  }
+
   private waveTarget(side: ArmSide, nowMs: number): ArmPose | null {
     const s = this.waveStart[side];
     if (s === null) return null;
@@ -88,10 +98,12 @@ export class ArmController {
       this.waveStart[side] = null;
       return null;
     }
-    const env = Math.min(smoothstep(t / WAVE_IN), smoothstep((WAVE_SECONDS - t) / WAVE_OUT));
+    const env = Math.min(smoothstep((t - 0.08) / WAVE_IN), smoothstep((WAVE_SECONDS - t) / WAVE_OUT));
+    // 起手前先往下沉一點點（預備動作），再抬起來
+    const dip = t < 0.2 ? -0.05 * Math.sin((t / 0.2) * Math.PI) : 0;
     const swingGate = smoothstep((t - WAVE_IN * 0.8) / 0.3);
     const swing = Math.sin((t - WAVE_IN * 0.8) * Math.PI * 2 * WAVE_HZ) * WAVE_SWING * swingGate;
-    return { raise: this.waveRaise * env, elbow: (this.waveElbow + swing) * env };
+    return { raise: this.waveRaise * env + dip, elbow: (this.waveElbow + swing) * env };
   }
 
   /** 回傳這一格要用的姿勢（已平滑）。 */
@@ -101,7 +113,7 @@ export class ArmController {
     for (const side of ['L', 'R'] as ArmSide[]) {
       const wave = this.waveTarget(side, nowMs);
       if (wave) waving = 1;
-      const target = this.tracked[side] ?? wave ?? { raise: 0, elbow: 0 };
+      const target = this.tracked[side] ?? wave ?? this.idleTarget(side, nowMs);
       const c = this.s[side];
       if (this.tracked[side]) {
         // 追蹤值較抖：一階平滑，速度歸零
@@ -112,9 +124,10 @@ export class ArmController {
         c.vElbow = 0;
       } else {
         // 彈簧：阻尼比 < 1，抬手時會稍微衝過頭再回來；放下時比較慢、不回彈
-        const lowering = !wave && target.raise < c.raise - 0.02;
-        const w = lowering ? 9 : wave ? 22 : 12;
-        const zeta = lowering ? 0.9 : 0.55;
+        // 放下時慢一點，但到底還是會輕輕晃一下，像手臂有重量
+        const lowering = !wave && target.elbow < c.elbow - 0.05;
+        const w = lowering ? 8 : wave ? 22 : 12;
+        const zeta = lowering ? 0.62 : 0.55;
         const step = (x: number, v: number, goal: number): [number, number] => {
           const acc = w * w * (goal - x) - 2 * zeta * w * v;
           v += acc * dt;
@@ -131,7 +144,8 @@ export class ArmController {
     }
 
     // 連帶動作：身體往反側微傾、頭往舉手那側歪，揮動時身體跟著一點點晃
-    const lift = (side: ArmSide) => smoothstep(this.s[side].raise / 0.7);
+    // 抬手程度：上臂抬起或前臂彎上來都算（舉手差分的上臂幾乎是垂著的）
+    const lift = (side: ArmSide) => smoothstep(Math.max(this.s[side].raise / 0.7, (this.s[side].elbow - 0.15) / 0.6));
     const liftR = lift('R');
     const liftL = lift('L');
     const sway = (this.s.R.elbow - this.waveElbow) * liftR - (this.s.L.elbow - this.waveElbow) * liftL;
