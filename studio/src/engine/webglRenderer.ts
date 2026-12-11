@@ -680,20 +680,34 @@ export class Live2DWebGLRenderer {
         y -= Math.abs(p.ParamRibbonSway) * 6.5 * tipPow;
         [x, y] = rotate2D(x, y, rootX, rootY, p.ParamRibbonSway * 0.16);
         [x, y] = evalBodyPoint(x, y, 0.96, true);
-      } else if (id === 'arm_R' || id === 'arm_L') {
-        const isLeft = id === 'arm_L';
-        const shoulderX = part.meta.pivot[0] * W;
-        const shoulderY = part.meta.pivot[1] * H;
+      } else if (id === 'arm_R' || id === 'arm_L' || id === 'forearm_R' || id === 'forearm_L') {
+        const isLeft = id.endsWith('_L');
+        const isFore = id.startsWith('forearm');
+        // 前臂的 pivot 是手肘；肩膀 pivot 取同側上臂
+        const upper = isFore ? this.partMap.get(isLeft ? 'arm_L' : 'arm_R') : part;
+        const shoulderX = (upper ?? part).meta.pivot[0] * W;
+        const shoulderY = (upper ?? part).meta.pivot[1] * H;
         const armParam = isLeft ? p.ParamArmL : p.ParamArmR;
+        const sideSign = isLeft ? -1 : 1; // 角色右手（畫面左）正角度＝往外抬
+        // 抬手：上臂繞肩膀往外最多約 80°；彎手肘：前臂繞手肘往上最多約 140°
+        const raise = Math.max(0, Math.min(1, isLeft ? p.ParamArmRaiseL : p.ParamArmRaiseR));
+        const elbow = isLeft ? p.ParamElbowL : p.ParamElbowR;
+        const raiseRad = raise * 1.4 * sideSign;
+        const elbowRad = elbow * 2.45 * sideSign;
+        // 手抬起來後，呼吸與裙擺帶動的晃動逐漸減弱
+        const swingDamp = 1 - raise * 0.85;
 
-        const breathSwing = (breath - 0.5) * 0.048 * (isLeft ? -1 : 1);
-        const physicsSwing = p.ParamSkirtSway * 0.058 + bzRad * 0.25;
+        const breathSwing = (breath - 0.5) * 0.048 * (isLeft ? -1 : 1) * swingDamp;
+        const physicsSwing = (p.ParamSkirtSway * 0.058 + bzRad * 0.25) * swingDamp;
         const manualSwing = armParam * 0.25 * (isLeft ? -1 : 1);
 
         const cuffWeight = Math.pow(v, 1.65);
-        x += p.ParamRibbonSway * 9.5 * cuffWeight;
+        x += p.ParamRibbonSway * (isFore ? 9.5 : 3.0) * cuffWeight * swingDamp;
 
-        [x, y] = rotate2D(x, y, shoulderX, shoulderY, breathSwing + physicsSwing + manualSwing);
+        if (isFore && Math.abs(elbowRad) > 1e-4) {
+          [x, y] = rotate2D(x, y, part.meta.pivot[0] * W, part.meta.pivot[1] * H, elbowRad);
+        }
+        [x, y] = rotate2D(x, y, shoulderX, shoulderY, breathSwing + physicsSwing + manualSwing + raiseRad);
         // Pin shoulder cleanly to exact unified body FK!
         const [liveShX, liveShY] = evalBodyPoint(shoulderX, shoulderY, 1.0, true);
         const shRoll = bzRad * 0.52 * Math.min(1, 0.32 + 0.68 * calcUpperW(shoulderY));

@@ -349,6 +349,27 @@ if PARTS.exists():
     shutil.rmtree(PARTS)
 PARTS.mkdir(parents=True)
 arm_R, arm_L = split_lr(L["arms"])
+# 手肘關節（有 forearms.png 才拆）：前臂＝NB3 前臂圖層（頂端是圓弧手肘蓋）；上臂＝手肘中心以上＋同心圓蓋
+ELBOW = {}
+fore_R = fore_L = None
+if (SRC / "forearms.png").exists():
+    _FA = load("forearms")
+    fore_R, fore_L = split_lr(_FA)
+    for _side, _arm, _fore in (("R", arm_R, fore_R), ("L", arm_L, fore_L)):
+        _fm = _fore[..., 3] > 100
+        _x0, _y0, _x1, _y1 = bbox(_fm)
+        _w = np.nonzero(_fm[_y0 + 60])[0]
+        _r = (_w.max() - _w.min()) / 2
+        _row = np.nonzero(_fm[int(_y0 + _r)])[0]
+        _ex, _ey = (_row.min() + _row.max()) / 2, _y0 + _r
+        ELBOW[_side] = (_ex, _ey, _r)
+        _upper = (Y2_ := np.arange(H2)[:, None]) < _ey
+        _upper = _upper | (np.hypot(np.arange(W2)[None, :] - _ex, Y2_ - _ey) < _r * 0.98)
+        _arm[~_upper] = 0
+        # 前臂的手肘圓蓋疊在同色袖子上，邊緣的半透明像素會變成一條細弧線：重疊處邊緣約 10px 淡出
+        _d = ndi.distance_transform_edt(_fm)
+        _ov = _fm & (_arm[..., 3] > 100)
+        _fore[..., 3] = np.where(_ov, _fore[..., 3] * np.clip(_d / 10.0, 0, 1), _fore[..., 3]).astype(np.uint8)
 ear_R, ear_L = split_lr(L["ears"])
 side_R, side_L = split_lr(L["hair_sides"])
 star_R, star_L = split_lr(L["starry"])
@@ -381,7 +402,9 @@ pout_img = strip_skin(L["pout"], L["face_base_v2"])
 nose_img = strip_skin(nose_img, L["face_base_v2"], lo=6.0, hi=30.0)
 
 layers = [
-    ("back_hair", L["back_hair"], 12), ("arm_R", arm_R, 10), ("arm_L", arm_L, 10),
+    ("back_hair", L["back_hair"], 12), ("arm_R", arm_R, 10),
+    *([("forearm_R", fore_R, 10)] if fore_R is not None else []), ("arm_L", arm_L, 10),
+    *([("forearm_L", fore_L, 10)] if fore_L is not None else []),
     ("body_inner", BI, 8), ("neck_shadow", neck_shadow(), 6), ("skirt_pleated", L["skirt"], 10),
     ("jacket_torso", L["cardigan"], 10), *([("hip_pouch_ribbon_L", L["bag"], 10)] if "bag" in L else []),
     ("ear_R", ear_R, 6), ("ear_L", ear_L, 6), ("face_base", L["face_base_v2"], 10), ("nose", nose_img, 4),
@@ -441,6 +464,7 @@ repo = {p["id"]: p for p in json.load(open(Path(__file__).resolve().parent.paren
 pivots = {
     "back_hair": back_pivot,
     "arm_R": arm_pivot(arm_R[..., 3] > 100, True), "arm_L": arm_pivot(arm_L[..., 3] > 100, False),
+    **{f"forearm_{_s}": cpt(_e[0], _e[1]) for _s, _e in ELBOW.items()},
     "body_inner": neckPivot, "neck_shadow": [chin_X / CW, (chin_Y - 11) / CH],
     "skirt_pleated": top_pivot(A["skirt"], 10), "jacket_torso": top_pivot(A["cardigan"], 50),
     **({"hip_pouch_ribbon_L": top_pivot(A["bag"], 0)} if "bag" in A else {}),
@@ -467,7 +491,7 @@ parts = []
 for z, (pid, _, _) in enumerate(layers):
     if pid not in saved:
         continue
-    r = repo[pid]
+    r = repo[pid] if pid in repo else {**repo[pid.replace("forearm", "arm")], "name": ("Right" if pid.endswith("R") else "Left") + " Forearm & Hand"}
     p = {"id": pid, "name": r["name"], "nameZh": r["nameZh"], "group": r["group"], "zIndex": z,
          "pivot": [float(v) for v in pivots[pid]], "meshCols": r["meshCols"], "meshRows": r["meshRows"]}
     if pid in clip:
@@ -485,6 +509,7 @@ for p in parts:
 
 ZH = {
     "back_hair": "後髮（三段擺錘）", "arm_R": "右手臂與針織袖", "arm_L": "左手臂與針織袖",
+    "forearm_R": "右前臂與手", "forearm_L": "左前臂與手",
     "body_inner": "襯衫、脖子與腿", "neck_shadow": "下巴頸部陰影", "skirt_pleated": "咖啡色 A 字裙",
     "jacket_torso": "鼠尾草綠針織外套", "hip_pouch_ribbon_L": "帆布斜背包", "ear_R": "右耳", "ear_L": "左耳",
     "face_base": "臉部底模（無五官）", "nose": "鼻子",
@@ -501,6 +526,9 @@ for p in parts:
         p["nameZh"] = ("右眼" if side == "R" else "左眼") + EYE[rest]
     else:
         p["nameZh"] = ZH[pid]
+    if ELBOW and pid in ("arm_R", "arm_L"):
+        p["nameZh"] = ("右" if pid == "arm_R" else "左") + "上臂與袖子"
+        p["name"] = ("Right" if pid == "arm_R" else "Left") + " Upper Arm"
 
 manifest = {
     "modelName": "NB3 VTuber · Original Character",

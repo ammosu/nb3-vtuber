@@ -27,6 +27,9 @@ interface TrackingDockProps {
   onSelectExpression: (id: string) => void;
   activeVowelId: VowelPreset['id'] | null;
   onSelectVowel: (vowel: VowelPreset) => void;
+  onWave?: (side: 'L' | 'R') => void;
+  handTracking?: boolean;
+  onToggleHandTracking?: () => void;
   trackingConfig: FaceTrackingConfig;
   onChangeTrackingConfig: (patch: Partial<FaceTrackingConfig>) => void;
   telemetry: TrackingTelemetry;
@@ -42,6 +45,9 @@ interface TrackingDockProps {
 export const TrackingDock: React.FC<TrackingDockProps> = ({
   activeExpressionId,
   onSelectExpression,
+  onWave,
+  handTracking,
+  onToggleHandTracking,
   activeVowelId,
   onSelectVowel,
   trackingConfig,
@@ -127,6 +133,43 @@ export const TrackingDock: React.FC<TrackingDockProps> = ({
             })}
           </div>
         </div>
+
+        {onWave && (
+          <div className="grid grid-cols-3 gap-1.5 pt-2 border-t" style={{ borderColor: 'var(--hig-separator)' }}>
+            {(['R', 'L'] as const).map((side) => (
+              <button
+                key={side}
+                type="button"
+                onClick={() => onWave(side)}
+                title={side === 'R' ? 'W' : 'Q'}
+                className="md3-interactive h-8 px-1.5 rounded-[11px] text-[12px] font-medium cursor-pointer flex items-center justify-center gap-1"
+                style={{
+                  background: 'var(--md-sys-color-surface-container)',
+                  color: 'var(--md-sys-color-on-surface)',
+                  border: '1px solid var(--md-sys-color-outline-variant)',
+                }}
+              >
+                <span>{side === 'R' ? t.waveRight : t.waveLeft}</span>
+                <kbd className="text-[10px] opacity-60 font-mono">{side === 'R' ? 'W' : 'Q'}</kbd>
+              </button>
+            ))}
+            {onToggleHandTracking && (
+              <button
+                type="button"
+                onClick={onToggleHandTracking}
+                aria-pressed={!!handTracking}
+                className="md3-interactive h-8 px-2 rounded-[11px] text-[12px] font-medium cursor-pointer flex items-center justify-center"
+                style={{
+                  background: handTracking ? 'var(--md-sys-color-primary-container)' : 'var(--md-sys-color-surface-container)',
+                  color: handTracking ? 'var(--md-sys-color-on-primary-container)' : 'var(--md-sys-color-on-surface)',
+                  border: handTracking ? '1px solid var(--md-sys-color-primary)' : '1px solid var(--md-sys-color-outline-variant)',
+                }}
+              >
+                {t.handTracking}
+              </button>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Section 2: Face Capture & Privacy Mode */}

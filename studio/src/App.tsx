@@ -18,6 +18,8 @@ import {
 import { Live2DPhysicsEngine } from './engine/physics';
 import { Live2DWebGLRenderer } from './engine/webglRenderer';
 import { AudioLipSyncAnalyzer, WebcamFaceTracker } from './engine/faceTracker';
+import { ArmController, type ArmSide } from './engine/armControl';
+import { ArmTracker } from './engine/armTracker';
 import { TopToolbar } from './components/TopToolbar';
 import { TrackingDock } from './components/TrackingDock';
 import { InspectorPanel } from './components/InspectorPanel';
@@ -111,6 +113,11 @@ export function App() {
   const physicsRef = useRef<Live2DPhysicsEngine>(new Live2DPhysicsEngine());
   const trackerRef = useRef<WebcamFaceTracker>(new WebcamFaceTracker());
   const audioRef = useRef<AudioLipSyncAnalyzer>(new AudioLipSyncAnalyzer());
+  const armRef = useRef<ArmController>(new ArmController());
+  const armTrackerRef = useRef<ArmTracker>(new ArmTracker());
+  const [handTracking, setHandTracking] = useState(false);
+  const handTrackingRef = useRef(false);
+  handTrackingRef.current = handTracking;
 
   const manualParamsRef = useRef<ParamValues>(createDefaultParams());
   const targetExprRef = useRef<Partial<ParamValues> | null>(null);
@@ -275,6 +282,20 @@ export function App() {
     return () => window.removeEventListener('pointermove', onPointerMove);
   }, []);
 
+  // 揮手快捷鍵：W＝角色右手（畫面左）、Q＝左手；在輸入框裡打字時不觸發
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'w') armRef.current.triggerWave('R', performance.now());
+      else if (k === 'q') armRef.current.triggerWave('L', performance.now());
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   // Optional showcase demo bridge (inert unless explicitly invoked)
   useEffect(() => {
     const win = window as unknown as Record<string, unknown>;
@@ -314,6 +335,9 @@ export function App() {
       },
       setRenderView: (zoom: number, panX = 0, panY = -0.06) => {
         setRenderOptions((p) => ({ ...p, zoom, panX, panY }));
+      },
+      triggerWave: (side: ArmSide) => {
+        armRef.current.triggerWave(side, performance.now());
       },
       setPartsVisible: (ids: string[], visible: boolean) => {
         setPartStates((prev) => {
@@ -503,6 +527,30 @@ export function App() {
         );
       }
 
+      // 手臂：追到的手 > 揮手動畫 > 放下（全 0 時保留手動滑桿的值）
+      if (
+        handTrackingRef.current &&
+        mode === 'webcam' &&
+        trackerRef.current.isRunning() &&
+        armTrackerRef.current.isReady() &&
+        videoRef.current
+      ) {
+        const hands = armTrackerRef.current.step(videoRef.current, now, trackingConfigRef.current.mirror);
+        armRef.current.setTracked('L', hands.L);
+        armRef.current.setTracked('R', hands.R);
+      } else {
+        armRef.current.setTracked('L', null);
+        armRef.current.setTracked('R', null);
+      }
+      const arms = armRef.current.update(dt, now);
+      for (const side of ['L', 'R'] as const) {
+        const a = arms[side];
+        if (a.raise > 0.002 || Math.abs(a.elbow) > 0.002) {
+          working[side === 'L' ? 'ParamArmRaiseL' : 'ParamArmRaiseR'] = a.raise;
+          working[side === 'L' ? 'ParamElbowL' : 'ParamElbowR'] = a.elbow;
+        }
+      }
+
       if (audioActiveRef.current) {
         const lip = audioRef.current.getMouthOpen();
         if (lip > 0.03) {
@@ -600,6 +648,22 @@ export function App() {
       void startWebcam();
     }
   }, [startWebcam, stopWebcam]);
+
+  // 追手：第一次開啟時才載入身體偵測模型；沒開面捕的話順便開
+  const handleToggleHandTracking = useCallback(async () => {
+    if (handTrackingRef.current) {
+      setHandTracking(false);
+      return;
+    }
+    try {
+      await armTrackerRef.current.ensureLoaded();
+      setHandTracking(true);
+      if (!trackerRef.current.isRunning()) await startWebcam();
+    } catch (err) {
+      console.error(err);
+      showToast(t.toastCameraFailed);
+    }
+  }, [startWebcam, showToast, t.toastCameraFailed]);
 
   const handleChangeMode = useCallback(
     (mode: TrackingMode) => {
@@ -860,6 +924,9 @@ export function App() {
           <TrackingDock
             activeExpressionId={activeExpressionId}
             onSelectExpression={handleSelectExpression}
+            onWave={(side) => armRef.current.triggerWave(side, performance.now())}
+            handTracking={handTracking}
+            onToggleHandTracking={handleToggleHandTracking}
             activeVowelId={activeVowelId}
             onSelectVowel={handleSelectVowel}
             trackingConfig={trackingConfig}
