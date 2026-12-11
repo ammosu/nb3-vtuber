@@ -3,3 +3,6 @@ studio/dist/
 vtuber/
 __pycache__/
 *.pyc
+
+# Medium 草稿只留在本機
+medium/
