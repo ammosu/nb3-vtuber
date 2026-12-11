@@ -40,7 +40,7 @@ function getIsMobileViewport(): boolean {
 /**
  * 直播模式：網址加 ?obs=1
  *   bg=magenta（預設，OBS 色度去背用；薄荷綠頭髮離綠幕太近）／green／blue／transparent（OBS 瀏覽器來源用）／任意色碼如 bg=ff00ff
- *   track=1 自動開面捕、hands=1 再開追手、zoom=0.88、y=-0.06（畫面位置）
+ *   預設自動開面捕＋追手（hands=0 只開面捕、track=0&hands=0 都不開）、zoom=0.88、y=-0.06（畫面位置）
  * 介面全部隱藏，只留角色；W／Q 揮手快捷鍵照常可用。
  */
 const OBS_PARAMS = (() => {
@@ -58,8 +58,8 @@ const OBS_PARAMS = (() => {
       : named[bgName] ?? (/^[0-9a-f]{6}$/.test(bgName) ? `#${bgName}` : '#ff00ff');
   return {
     bg,
-    track: q.get('track') === '1',
-    hands: q.get('hands') === '1',
+    track: q.get('track') !== '0',
+    hands: q.get('hands') !== '0',
     zoom: num('zoom'),
     y: num('y'),
   };

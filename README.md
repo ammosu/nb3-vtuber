@@ -20,13 +20,14 @@
 網址加 `?obs=1` 就是直播畫面：介面全部藏起來，只剩角色。
 
 ```
-https://ammosu.github.io/nb3-vtuber/?obs=1&track=1&hands=1
+https://ammosu.github.io/nb3-vtuber/?obs=1
 ```
 
 | 參數 | 作用 |
 |---|---|
-| `track=1` | 開啟後自動開面捕 |
-| `hands=1` | 自動開面捕＋追手 |
+| （預設） | 開啟後自動開面捕＋追手 |
+| `hands=0` | 只開面捕，不追手 |
+| `track=0&hands=0` | 都不開（角色只做待機動作） |
 | `bg=` | 背景：`magenta`（預設）、`green`、`blue`、`transparent`，或色碼如 `bg=ff00ff` |
 | `zoom=`、`y=` | 角色大小與上下位置，例如 `zoom=1.2&y=-0.15` 放大到上半身 |
 
