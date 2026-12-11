@@ -21,6 +21,7 @@ import { AudioLipSyncAnalyzer, WebcamFaceTracker } from './engine/faceTracker';
 import { ArmController, type ArmSide } from './engine/armControl';
 import { GestureController, type GestureName } from './engine/gestureControl';
 import { ArmTracker } from './engine/armTracker';
+import { HandGestureDetector } from './engine/handGesture';
 import { TopToolbar } from './components/TopToolbar';
 import { TrackingDock } from './components/TrackingDock';
 import { InspectorPanel } from './components/InspectorPanel';
@@ -147,6 +148,8 @@ export function App() {
   // 除錯用：直接指定手臂姿勢（__studioDemo.setArmOverride），會取代追手的結果
   const armOverrideRef = useRef<{ L: { raise: number; elbow: number } | null; R: { raise: number; elbow: number } | null }>({ L: null, R: null });
   const armTrackerRef = useRef<ArmTracker>(new ArmTracker());
+  const handGestureRef = useRef<HandGestureDetector>(new HandGestureDetector());
+  const camGestureOnRef = useRef(false);
   const [handTracking, setHandTracking] = useState(false);
   const handTrackingRef = useRef(false);
   handTrackingRef.current = handTracking;
@@ -593,9 +596,21 @@ export function App() {
         videoRef.current
       ) {
         const hands = armTrackerRef.current.step(videoRef.current, now, trackingConfigRef.current.mirror);
-        armRef.current.setTracked('L', hands.L);
-        armRef.current.setTracked('R', hands.R);
+        // 鏡頭認到比 V／比讚／托腮：交給手勢差分（右手），手臂追蹤先放手，免得另一隻手跟著舉
+        const camGesture = handGestureRef.current.isReady()
+          ? handGestureRef.current.step(videoRef.current, now, trackerRef.current.getLandmarks())
+          : null;
+        gestureRef.current.hold(camGesture, now);
+        camGestureOnRef.current = true;
+        armRef.current.setTracked('L', camGesture ? null : hands.L);
+        armRef.current.setTracked('R', camGesture ? null : hands.R);
       } else {
+        if (camGestureOnRef.current) {
+          // 關掉追手時，鏡頭觸發的手勢一併放下
+          camGestureOnRef.current = false;
+          handGestureRef.current.reset();
+          gestureRef.current.hold(null, now);
+        }
         armRef.current.setTracked('L', armOverrideRef.current.L);
         armRef.current.setTracked('R', armOverrideRef.current.R);
       }
@@ -743,6 +758,8 @@ export function App() {
     }
     try {
       await armTrackerRef.current.ensureLoaded();
+      // 手勢模型載不起來不影響追手
+      handGestureRef.current.ensureLoaded().catch((e) => console.warn('gesture recognizer', e));
       setHandTracking(true);
       if (!trackerRef.current.isRunning()) await startWebcam();
     } catch (err) {
