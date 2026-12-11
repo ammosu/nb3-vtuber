@@ -1,0 +1,17 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+.wrangler/
+
+# OS & editor files
+.DS_Store
+*.log
+
+# Local packaging, demos & standalone scratch assets (keep repo focused on LangCore + Skill)
+*.zip
+*.mp4
+bilibili-cover.jpg
+github-social-preview.png
+520954065f0b2315dac95d7df151307a.jpg
+assets-src/
+scripts/process_lumi_rig.mjs
