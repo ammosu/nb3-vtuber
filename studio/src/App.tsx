@@ -1139,6 +1139,10 @@ export function App() {
             trackerRef.current.calibrateNeutral();
             showToast('已校准');
           }}
+          onWave={(side) => armRef.current.triggerWave(side, performance.now())}
+          onAction={(a) => (a === 'laugh' ? gestureRef.current.laugh(performance.now()) : gestureRef.current.trigger(a, performance.now()))}
+          handTracking={handTracking}
+          onToggleHandTracking={handleToggleHandTracking}
           onToggleAudioLipSync={() => void handleToggleAudioLipSync()}
           audioActive={audioActive}
           videoRef={videoRef}

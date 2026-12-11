@@ -81,6 +81,10 @@ interface MobileStudioChromeProps {
   cameraStarting: boolean;
   onToggleCamera: () => void;
   onCalibrate: () => void;
+  onWave?: (side: 'L' | 'R') => void;
+  onAction?: (a: 'peace' | 'thumb' | 'chin' | 'laugh') => void;
+  handTracking?: boolean;
+  onToggleHandTracking?: () => void;
   onToggleAudioLipSync: () => void;
   audioActive: boolean;
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -164,6 +168,10 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = ({
   cameraStarting,
   onToggleCamera,
   onCalibrate,
+  onWave,
+  onAction,
+  handTracking,
+  onToggleHandTracking,
   onToggleAudioLipSync,
   audioActive,
   videoRef,
@@ -556,6 +564,37 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = ({
                   })}
                 </div>
 
+                {(onWave || onAction) && (
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        ...(onWave ? ([['waveR', t.waveRight], ['waveL', t.waveLeft]] as const) : []),
+                        ...(onAction
+                          ? ([['peace', t.actPeace], ['thumb', t.actThumb], ['chin', t.actChin], ['laugh', t.actLaugh]] as const)
+                          : []),
+                      ] as ReadonlyArray<readonly [string, string]>
+                    ).map(([a, label]) => (
+                      <button
+                        key={a}
+                        type="button"
+                        onClick={() => {
+                          if (a === 'waveR') onWave?.('R');
+                          else if (a === 'waveL') onWave?.('L');
+                          else onAction?.(a as 'peace' | 'thumb' | 'chin' | 'laugh');
+                        }}
+                        className="md3-interactive h-10 px-1.5 rounded-[12px] text-[12px] font-medium cursor-pointer flex items-center justify-center truncate"
+                        style={{
+                          background: 'var(--md-sys-color-surface-container)',
+                          color: 'var(--md-sys-color-on-surface)',
+                          border: '1px solid var(--md-sys-color-outline-variant)',
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 <div className="flex flex-col gap-1.5">
                   <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
                     {t.vowelsAiueo}
@@ -627,6 +666,21 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = ({
                       {cameraStarting ? t.startingCamera : telemetry.active ? t.stopTracking : t.startFrontTracking}
                     </span>
                   </button>
+                  {onToggleHandTracking && (
+                    <button
+                      type="button"
+                      onClick={onToggleHandTracking}
+                      aria-pressed={!!handTracking}
+                      className="md3-interactive h-10 px-4 rounded-full text-[13px] font-semibold flex items-center justify-center cursor-pointer"
+                      style={{
+                        background: handTracking ? 'var(--md-sys-color-primary-container)' : 'var(--md-sys-color-surface-container)',
+                        color: handTracking ? 'var(--md-sys-color-on-primary-container)' : 'var(--md-sys-color-on-surface)',
+                        border: handTracking ? '1px solid var(--md-sys-color-primary)' : '1px solid var(--md-sys-color-outline-variant)',
+                      }}
+                    >
+                      {t.handTracking}
+                    </button>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-4 gap-1.5">
