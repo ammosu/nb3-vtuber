@@ -506,6 +506,24 @@ def _pose_set(P, mirror=True):
     _U0 = _ang(_ex - _sx, _ey - _sy)
     _B0 = _ang(_wx - _ex, _wy - _ey) - _U0
     _meta = {"restUpper": _Urest, "restBend": _Brest, "upper0": _U0, "bend0": _B0}
+    if P == "flat":
+        # NB3 為了塞進畫布把平舉的手臂畫短了：量前臂（手肘→指尖）跟垂下那隻比，
+        # 記下袖子那段要拉長幾倍（手掌不拉），引擎變形時沿前臂方向拉長
+        _fr = fore_R[..., 3] > 100
+        _ys, _xs = np.nonzero(_fr)
+        _Lrest = float(np.hypot(_xs - _rex, _ys - _rey).max())
+        _ux, _uy = np.sin(-(_U0 + _B0)), np.cos(_U0 + _B0)  # 角度慣例：0 = 往下，正 = 往畫面左
+        _ffm = _fore_img[..., 3] > 100
+        _ys, _xs = np.nonzero(_ffm)
+        _t = (_xs - _ex) * _ux + (_ys - _ey) * _uy
+        _Lflat = float(_t.max())
+        _skin = _ffm & (_fore_img[..., 0].astype(int) > 170) & (_fore_img[..., 0].astype(int) - _fore_img[..., 2].astype(int) > 25)
+        _ys, _xs = np.nonzero(_skin)
+        _tc = float(np.percentile((_xs - _ex) * _ux + (_ys - _ey) * _uy, 2)) if len(_xs) else _Lflat * 0.7
+        _tc -= 40  # 袖口（羅紋）本身也不拉
+        _k = 1 + max(0.0, _Lrest - _Lflat) / max(1.0, _tc - _r)
+        _meta.update(stretchK=_k, stretchFrom=_r * SCALE, stretchTo=_tc * SCALE)
+        print(f"flat 前臂長 {_Lflat:.0f} vs 垂下 {_Lrest:.0f}，袖子 {_r:.0f}→{_tc:.0f} 拉長 {_k:.2f} 倍")
     print(f"{P}: 肩({_sx:.0f},{_sy:.0f}) 肘({_ex:.0f},{_ey:.0f}) r={_r:.0f} 腕({_wx:.0f},{_wy:.0f}) "
           f"rest U={np.degrees(_Urest):.0f}° B={np.degrees(_Brest):.0f}°  {P} U={np.degrees(_U0):.0f}° B={np.degrees(_B0):.0f}°")
 
@@ -532,6 +550,11 @@ def _pose_set(P, mirror=True):
 WAVE, WAVE_META = _pose_set("wave")
 MID, MID_META = _pose_set("mid")
 WAVE.update(MID)
+# 平舉（手臂水平、手掌朝下）：上臂抬高、前臂接近水平時換這組
+FLAT_META = None
+if (SRC / "flat" / "flat_fore.png").exists():
+    FLAT, FLAT_META = _pose_set("flat")
+    WAVE.update(FLAT)
 # 手勢（按鍵／鏡頭觸發）：只做右手；上臂放頭髮後面，前臂＋手放最上層（才能擋在臉旁、下巴下）
 GESTURES = ("peace", "thumb", "chin")
 GEST_FRONT = {"chin"}  # 整隻手臂擋在身體與頭髮前面的手勢，上臂也放最上層
@@ -580,7 +603,7 @@ layers = [
     *([("forearm_L", fore_L, 10)] if fore_L is not None else []),
     ("body_inner", BI, 8), ("neck_shadow", neck_shadow(), 6), ("skirt_pleated", L["skirt"], 10),
     ("jacket_torso", L["cardigan"], 10), *([("hip_pouch_ribbon_L", L["bag"], 10)] if "bag" in L else []),
-    *[(pid, WAVE[pid][0], 10) for P in ("mid", "wave") for pid in (f"{P}Upper_R", f"{P}Hand_R", f"{P}Fore_R", f"{P}Upper_L", f"{P}Hand_L", f"{P}Fore_L") if pid in WAVE],
+    *[(pid, WAVE[pid][0], 10) for P in ("mid", "flat", "wave") for pid in (f"{P}Upper_R", f"{P}Hand_R", f"{P}Fore_R", f"{P}Upper_L", f"{P}Hand_L", f"{P}Fore_L") if pid in WAVE],
     *[(f"{g}Upper_R", GEST[f"{g}Upper_R"][0], 10) for g in GESTURES if f"{g}Upper_R" in GEST and g not in GEST_FRONT],
     ("ear_R", ear_R, 6), ("ear_L", ear_L, 6), ("face_base", L["face_base_v2"], 10), ("nose", nose_img, 4),
     ("eye_R_sclera", eR["sclera"], 6), ("eye_L_sclera", eL["sclera"], 6),
@@ -669,11 +692,14 @@ parts = []
 for z, (pid, _, _) in enumerate(layers):
     if pid not in saved:
         continue
-    if pid in GEST:
+    if pid.startswith("flat"):
+        r = {"name": ("Right" if pid.endswith("R") else "Left") + " Horizontal " + {"Upper": "Upper Arm", "Fore": "Forearm", "Hand": "Hand"}[pid[4:-2]],
+             "nameZh": "", "group": "body", "meshCols": 16, "meshRows": 6}
+    elif pid in GEST:
         r = {"name": "Gesture " + pid, "nameZh": "", "group": "body", "meshCols": 6, "meshRows": 8}
     elif pid in WAVE:
-        _P = "wave" if pid.startswith("wave") else "mid"
-        r = {"name": ("Right" if pid.endswith("R") else "Left") + (" Waving " if _P == "wave" else " Half-raised ") + {"Upper": "Upper Arm", "Fore": "Forearm", "Hand": "Hand"}[pid[len(_P):-2]],
+        _P = "wave" if pid.startswith("wave") else "flat" if pid.startswith("flat") else "mid"
+        r = {"name": ("Right" if pid.endswith("R") else "Left") + {"wave": " Waving ", "flat": " Horizontal ", "mid": " Half-raised "}[_P] + {"Upper": "Upper Arm", "Fore": "Forearm", "Hand": "Hand"}[pid[len(_P):-2]],
              "nameZh": "", "group": "body", "meshCols": 6, "meshRows": 8}
     else:
         r = repo[pid] if pid in repo else {**repo[pid.replace("forearm", "arm")], "name": ("Right" if pid.endswith("R") else "Left") + " Forearm & Hand"}
@@ -702,6 +728,8 @@ ZH = {
     "waveUpper_L": "左手揮手・上臂", "waveFore_L": "左手揮手・前臂", "waveHand_L": "左手揮手・手掌",
     "midUpper_R": "右手抬到一半・上臂", "midFore_R": "右手抬到一半・前臂", "midHand_R": "右手抬到一半・手掌",
     "midUpper_L": "左手抬到一半・上臂", "midFore_L": "左手抬到一半・前臂", "midHand_L": "左手抬到一半・手掌",
+    "flatUpper_R": "右手平舉・上臂", "flatFore_R": "右手平舉・前臂", "flatHand_R": "右手平舉・手掌",
+    "flatUpper_L": "左手平舉・上臂", "flatFore_L": "左手平舉・前臂", "flatHand_L": "左手平舉・手掌",
     "peaceUpper_R": "比V・上臂", "peaceFore_R": "比V・前臂與手", "thumbUpper_R": "比讚・上臂", "thumbFore_R": "比讚・前臂與手",
     "chinUpper_R": "托腮・上臂", "chinFore_R": "托腮・前臂與手",
     "peaceFore_L": "左手比V・前臂與手", "thumbFore_L": "左手比讚・前臂與手",
@@ -739,6 +767,8 @@ if WAVE_META:
     manifest["waveArm"] = WAVE_META
 if MID_META:
     manifest["midArm"] = MID_META
+if FLAT_META:
+    manifest["flatArm"] = FLAT_META
 if GEST_META:
     manifest["gestArm"] = GEST_META
 if BANGS_SHADOW:

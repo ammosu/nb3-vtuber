@@ -167,7 +167,7 @@ export class Live2DWebGLRenderer {
   private gl: WebGL2RenderingContext;
   private program: WebGLProgram;
   private manifest: RigManifest | null = null;
-  private poseSel: Record<'L' | 'R', 'rest' | 'mid' | 'wave'> = { L: 'rest', R: 'rest' };
+  private poseSel: Record<'L' | 'R', 'rest' | 'mid' | 'flat' | 'wave'> = { L: 'rest', R: 'rest' };
   private gesture: { show: string | null; settle: number } = { show: null, settle: 0 };
 
   /** 手勢差分（右手）：show = 'peace' | 'thumb' | 'chin' | null；settle = 落定角度（弧度） */
@@ -373,16 +373,22 @@ export class Live2DWebGLRenderer {
     return rb * k * k * (3 - 2 * k);
   }
 
-  private poseWeights(p: ParamValues, manifest: RigManifest, isLeft: boolean): { rest: number; mid: number; wave: number } {
+  private poseWeights(p: ParamValues, manifest: RigManifest, isLeft: boolean): { rest: number; mid: number; flat: number; wave: number } {
     const wa = manifest.waveArm;
     const raise = Math.max(-0.3, Math.min(1, isLeft ? p.ParamArmRaiseL : p.ParamArmRaiseR));
     const elbow = isLeft ? p.ParamElbowL : p.ParamElbowR;
-    const out = { rest: 1, mid: 0, wave: 0 };
+    const out = { rest: 1, mid: 0, flat: 0, wave: 0 };
     if (!wa) return out;
     const fore = wa.restUpper + raise * 1.4 + wa.restBend + elbow * 2.45 - this.restStraighten(raise, manifest);
-    const sets: { key: 'rest' | 'mid' | 'wave'; F: number }[] = [{ key: 'rest', F: wa.restUpper + wa.restBend }];
+    const sets: { key: 'rest' | 'mid' | 'flat' | 'wave'; F: number }[] = [{ key: 'rest', F: wa.restUpper + wa.restBend }];
     const ma = manifest.midArm;
-    if (ma && this.partMap.has(isLeft ? 'midFore_L' : 'midFore_R')) sets.push({ key: 'mid', F: ma.upper0 + ma.bend0 });
+    const fa = manifest.flatArm;
+    // 前臂水平時有兩組：上臂垂著（mid，手肘彎在腰邊）／上臂抬高（flat，整隻手平舉、手掌朝下），依抬手高度二選一（有遲滯）
+    const side0 = isLeft ? 'L' : 'R';
+    const useFlat = !!fa && this.partMap.has(isLeft ? 'flatFore_L' : 'flatFore_R') &&
+      (this.poseSel[side0] === 'flat' ? raise > 0.45 : raise > 0.55);
+    if (useFlat && fa) sets.push({ key: 'flat', F: fa.upper0 + fa.bend0 });
+    else if (ma && this.partMap.has(isLeft ? 'midFore_L' : 'midFore_R')) sets.push({ key: 'mid', F: ma.upper0 + ma.bend0 });
     if (this.partMap.has(isLeft ? 'waveFore_L' : 'waveFore_R')) sets.push({ key: 'wave', F: wa.upper0 + wa.bend0 });
     sets.sort((a, b) => a.F - b.F);
     // 硬切換＋遲滯：任何時候只畫一組（半透明交疊會看到殘影），角度在交界附近抖動也不會來回閃
@@ -482,15 +488,15 @@ export class Live2DWebGLRenderer {
       const skin = id.includes('Fore') && this.handSkin(p, manifest, id.endsWith('_L')) === gName;
       opacity *= fixed || skin ? 1 : 0;
     } else if (this.gesture.show && this.partMap.has(this.gesture.show + 'Fore_R') && id.endsWith('_R') &&
-      (id.startsWith('wave') || id.startsWith('mid') || id.startsWith('arm_') || id.startsWith('forearm_'))) {
+      (id.startsWith('wave') || id.startsWith('mid') || id.startsWith('flat') || id.startsWith('arm_') || id.startsWith('forearm_'))) {
       opacity = 0;
-    } else if (id.startsWith('wave') || id.startsWith('mid') || id.startsWith('arm_') || id.startsWith('forearm_')) {
+    } else if (id.startsWith('wave') || id.startsWith('mid') || id.startsWith('flat') || id.startsWith('arm_') || id.startsWith('forearm_')) {
       const w = this.poseWeights(p, manifest, id.endsWith('_L'));
       // 上臂三組共用垂下那隻（差分的上臂常被畫成貼著身體，換圖時會像突然變小）；差分只換前臂與手掌
       if (id.startsWith('arm_')) opacity *= 1;
       else if (id.includes('Upper')) opacity = 0;
       else if (this.handSkin(p, manifest, id.endsWith('_L'))) opacity = 0; // 這隻手換成手形圖了
-      else opacity *= id.startsWith('wave') ? w.wave : id.startsWith('mid') ? w.mid : w.rest;
+      else opacity *= id.startsWith('wave') ? w.wave : id.startsWith('mid') ? w.mid : id.startsWith('flat') ? w.flat : w.rest;
     }
     let ledGlow = 0;
     let cheekBlush = 0;
@@ -805,11 +811,11 @@ export class Live2DWebGLRenderer {
         const [rx, ry] = rotate2D(x - shX, y - shY, 0, 0, shRoll);
         x = liveShX + rx;
         y = liveShY + ry;
-      } else if (id === 'arm_R' || id === 'arm_L' || id === 'forearm_R' || id === 'forearm_L' || id.startsWith('wave') || id.startsWith('mid') || /^(peace|thumb)Fore_[LR]$/.test(id)) {
+      } else if (id === 'arm_R' || id === 'arm_L' || id === 'forearm_R' || id === 'forearm_L' || id.startsWith('wave') || id.startsWith('mid') || id.startsWith('flat') || /^(peace|thumb)Fore_[LR]$/.test(id)) {
         const isLeft = id.endsWith('_L');
         // 手形圖（比 V／比讚）跟揮手差分一樣：接在垂下那隻手的手肘上，跟著追蹤的角度轉
         const gP = /^(peace|thumb)Fore/.exec(id)?.[1];
-        const P = gP ?? (id.startsWith('wave') ? 'wave' : id.startsWith('mid') ? 'mid' : '');
+        const P = gP ?? (id.startsWith('wave') ? 'wave' : id.startsWith('mid') ? 'mid' : id.startsWith('flat') ? 'flat' : '');
         const isWave = P !== '';
         const sfx = isLeft ? '_L' : '_R';
         const isHand = isWave && id.startsWith(P + 'Hand');
@@ -826,7 +832,7 @@ export class Live2DWebGLRenderer {
         // 抬手：上臂繞肩膀往外最多約 80°；彎手肘：前臂繞手肘往上最多約 140°
         const raise = Math.max(-0.3, Math.min(1, isLeft ? p.ParamArmRaiseL : p.ParamArmRaiseR));
         const elbow = isLeft ? p.ParamElbowL : p.ParamElbowR;
-        const wa = gP ? manifest.gestArm?.[gP] : P === 'mid' ? manifest.midArm : manifest.waveArm;
+        const wa = gP ? manifest.gestArm?.[gP] : P === 'mid' ? manifest.midArm : P === 'flat' ? manifest.flatArm : manifest.waveArm;
         // 揮手差分本身已經是舉手的姿勢：只轉「目前角度 − 圖上的角度」
         // 差分前臂：先繞自己的手肘轉到「垂下的上臂＋目前彎曲」該有的角度，再平移到垂下那隻手的手肘
         const raiseRad = raise * 1.4 * sideSign;
@@ -844,6 +850,19 @@ export class Live2DWebGLRenderer {
         const cuffWeight = Math.pow(v, 1.65);
         x += p.ParamRibbonSway * (isFore ? 9.5 : 3.0) * cuffWeight * swingDamp;
 
+        // 平舉那組前臂被 NB3 畫短了：沿圖上的前臂方向，把手肘到袖口那段拉長（手掌只平移、不變形）
+        const fa = manifest.flatArm;
+        if (P === 'flat' && isFore && fa?.stretchK && fa.stretchFrom !== undefined && fa.stretchTo !== undefined) {
+          const ep = part.meta.pivot;
+          const F0 = fa.upper0 + fa.bend0;
+          const ux = isLeft ? Math.sin(F0) : -Math.sin(F0);
+          const uy = Math.cos(F0);
+          const t = (x - ep[0] * W) * ux + (y - ep[1] * H) * uy;
+          const a0 = fa.stretchFrom, a1 = fa.stretchTo;
+          const add = (fa.stretchK - 1) * Math.max(0, Math.min(t, a1) - a0);
+          x += ux * add;
+          y += uy * add;
+        }
         if (isHand && Math.abs(wristRad) > 1e-4) {
           [x, y] = rotate2D(x, y, part.meta.pivot[0] * W, part.meta.pivot[1] * H, wristRad);
         }

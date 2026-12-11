@@ -357,11 +357,99 @@
       "opacity": 1
     },
     {
+      "id": "flatUpper_R",
+      "name": "Right Horizontal Upper Arm",
+      "nameZh": "右手平舉・上臂",
+      "group": "body",
+      "zIndex": 15,
+      "pivot": [
+        0.36460593696377086,
+        0.3527719104032568
+      ],
+      "meshCols": 16,
+      "meshRows": 6,
+      "src": "./model/parts/flatUpper_R.png",
+      "bounds": {
+        "x": 236,
+        "y": 399,
+        "w": 118,
+        "h": 172
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "flatFore_R",
+      "name": "Right Horizontal Forearm",
+      "nameZh": "右手平舉・前臂",
+      "group": "body",
+      "zIndex": 16,
+      "pivot": [
+        0.3420059665280253,
+        0.4025960379598797
+      ],
+      "meshCols": 16,
+      "meshRows": 6,
+      "src": "./model/parts/flatFore_R.png",
+      "bounds": {
+        "x": -27,
+        "y": 414,
+        "w": 378,
+        "h": 129
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "flatUpper_L",
+      "name": "Left Horizontal Upper Arm",
+      "nameZh": "左手平舉・上臂",
+      "group": "body",
+      "zIndex": 17,
+      "pivot": [
+        0.6353940630362289,
+        0.3527719104032568
+      ],
+      "meshCols": 16,
+      "meshRows": 6,
+      "src": "./model/parts/flatUpper_L.png",
+      "bounds": {
+        "x": 510,
+        "y": 399,
+        "w": 119,
+        "h": 172
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "flatFore_L",
+      "name": "Left Horizontal Forearm",
+      "nameZh": "左手平舉・前臂",
+      "group": "body",
+      "zIndex": 18,
+      "pivot": [
+        0.6579940334719746,
+        0.4025960379598797
+      ],
+      "meshCols": 16,
+      "meshRows": 6,
+      "src": "./model/parts/flatFore_L.png",
+      "bounds": {
+        "x": 514,
+        "y": 414,
+        "w": 377,
+        "h": 129
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
       "id": "waveUpper_R",
       "name": "Right Waving Upper Arm",
       "nameZh": "右手揮手・上臂",
       "group": "body",
-      "zIndex": 15,
+      "zIndex": 19,
       "pivot": [
         0.36737998566429936,
         0.35667118995116637
@@ -383,7 +471,7 @@
       "name": "Right Waving Hand",
       "nameZh": "右手揮手・手掌",
       "group": "body",
-      "zIndex": 16,
+      "zIndex": 20,
       "pivot": [
         0.17659439537053567,
         0.3927654629969513
@@ -405,7 +493,7 @@
       "name": "Right Waving Forearm",
       "nameZh": "右手揮手・前臂",
       "group": "body",
-      "zIndex": 17,
+      "zIndex": 21,
       "pivot": [
         0.25429825212913443,
         0.5611667395748708
@@ -427,7 +515,7 @@
       "name": "Left Waving Upper Arm",
       "nameZh": "左手揮手・上臂",
       "group": "body",
-      "zIndex": 18,
+      "zIndex": 22,
       "pivot": [
         0.6326200143357007,
         0.35667118995116637
@@ -449,7 +537,7 @@
       "name": "Left Waving Hand",
       "nameZh": "左手揮手・手掌",
       "group": "body",
-      "zIndex": 19,
+      "zIndex": 23,
       "pivot": [
         0.8234056046294642,
         0.3927654629969513
@@ -471,7 +559,7 @@
       "name": "Left Waving Forearm",
       "nameZh": "左手揮手・前臂",
       "group": "body",
-      "zIndex": 20,
+      "zIndex": 24,
       "pivot": [
         0.7457017478708655,
         0.5611667395748708
@@ -493,7 +581,7 @@
       "name": "Gesture peaceUpper_R",
       "nameZh": "比V・上臂",
       "group": "body",
-      "zIndex": 21,
+      "zIndex": 25,
       "pivot": [
         0.3636337460149419,
         0.3523386571201557
@@ -515,7 +603,7 @@
       "name": "Gesture thumbUpper_R",
       "nameZh": "比讚・上臂",
       "group": "body",
-      "zIndex": 22,
+      "zIndex": 26,
       "pivot": [
         0.3643873362594987,
         0.3527719104032568
@@ -537,7 +625,7 @@
       "name": "Right Ear (NB3 Rear)",
       "nameZh": "右耳",
       "group": "head",
-      "zIndex": 23,
+      "zIndex": 27,
       "pivot": [
         0.39577199693008513,
         0.2321108710596092
@@ -559,7 +647,7 @@
       "name": "Left Ear (NB3 Rear)",
       "nameZh": "左耳",
       "group": "head",
-      "zIndex": 24,
+      "zIndex": 28,
       "pivot": [
         0.6045283719548424,
         0.2321108710596092
@@ -581,7 +669,7 @@
       "name": "Earless Face (4x4 Bezier)",
       "nameZh": "臉部底模（無五官）",
       "group": "head",
-      "zIndex": 25,
+      "zIndex": 29,
       "pivot": [
         0.5,
         0.29179023863301584
@@ -603,7 +691,7 @@
       "name": "Nose (+2.5D Parallax)",
       "nameZh": "鼻子",
       "group": "face",
-      "zIndex": 26,
+      "zIndex": 30,
       "pivot": [
         0.5,
         0.24705810932659603
@@ -625,7 +713,7 @@
       "name": "Right Sclera (Mask)",
       "nameZh": "右眼眼白（遮罩）",
       "group": "face",
-      "zIndex": 27,
+      "zIndex": 31,
       "pivot": [
         0.44473212517330163,
         0.2141308598109148
@@ -647,7 +735,7 @@
       "name": "Left Sclera (Mask)",
       "nameZh": "左眼眼白（遮罩）",
       "group": "face",
-      "zIndex": 28,
+      "zIndex": 32,
       "pivot": [
         0.5564693503664091,
         0.2141308598109148
@@ -669,7 +757,7 @@
       "name": "Right Iris (Jelly)",
       "nameZh": "右眼虹膜",
       "group": "face",
-      "zIndex": 29,
+      "zIndex": 33,
       "pivot": [
         0.44473212517330163,
         0.2141308598109148
@@ -692,7 +780,7 @@
       "name": "Left Iris (Jelly)",
       "nameZh": "左眼虹膜",
       "group": "face",
-      "zIndex": 30,
+      "zIndex": 34,
       "pivot": [
         0.5564693503664091,
         0.2141308598109148
@@ -715,7 +803,7 @@
       "name": "Right Sub-Sparkle",
       "nameZh": "右眼次高光",
       "group": "face",
-      "zIndex": 31,
+      "zIndex": 35,
       "pivot": [
         0.44473212517330163,
         0.2141308598109148
@@ -738,7 +826,7 @@
       "name": "Left Sub-Sparkle",
       "nameZh": "左眼次高光",
       "group": "face",
-      "zIndex": 32,
+      "zIndex": 36,
       "pivot": [
         0.5564693503664091,
         0.2141308598109148
@@ -761,7 +849,7 @@
       "name": "Right Jelly Highlight",
       "nameZh": "右眼主高光",
       "group": "face",
-      "zIndex": 33,
+      "zIndex": 37,
       "pivot": [
         0.44473212517330163,
         0.2141308598109148
@@ -784,7 +872,7 @@
       "name": "Left Jelly Highlight",
       "nameZh": "左眼主高光",
       "group": "face",
-      "zIndex": 34,
+      "zIndex": 38,
       "pivot": [
         0.5564693503664091,
         0.2141308598109148
@@ -807,7 +895,7 @@
       "name": "Right LangCore Star",
       "nameZh": "右眼星星眼",
       "group": "face",
-      "zIndex": 35,
+      "zIndex": 39,
       "pivot": [
         0.44473212517330163,
         0.2141308598109148
@@ -830,7 +918,7 @@
       "name": "Left LangCore Star",
       "nameZh": "左眼星星眼",
       "group": "face",
-      "zIndex": 36,
+      "zIndex": 40,
       "pivot": [
         0.5564693503664091,
         0.2141308598109148
@@ -853,7 +941,7 @@
       "name": "Right Lower Lash",
       "nameZh": "右眼下睫毛",
       "group": "face",
-      "zIndex": 37,
+      "zIndex": 41,
       "pivot": [
         0.44473212517330163,
         0.2141308598109148
@@ -875,7 +963,7 @@
       "name": "Left Lower Lash",
       "nameZh": "左眼下睫毛",
       "group": "face",
-      "zIndex": 38,
+      "zIndex": 42,
       "pivot": [
         0.5564693503664091,
         0.2141308598109148
@@ -897,7 +985,7 @@
       "name": "Right Upper Lash",
       "nameZh": "右眼上睫毛",
       "group": "face",
-      "zIndex": 39,
+      "zIndex": 43,
       "pivot": [
         0.44473212517330163,
         0.2141308598109148
@@ -919,7 +1007,7 @@
       "name": "Left Upper Lash",
       "nameZh": "左眼上睫毛",
       "group": "face",
-      "zIndex": 40,
+      "zIndex": 44,
       "pivot": [
         0.5564693503664091,
         0.2141308598109148
@@ -941,7 +1029,7 @@
       "name": "Right Double Eyelid",
       "nameZh": "右眼雙眼皮",
       "group": "face",
-      "zIndex": 41,
+      "zIndex": 45,
       "pivot": [
         0.44473212517330163,
         0.2141308598109148
@@ -963,7 +1051,7 @@
       "name": "Left Double Eyelid",
       "nameZh": "左眼雙眼皮",
       "group": "face",
-      "zIndex": 42,
+      "zIndex": 46,
       "pivot": [
         0.5564693503664091,
         0.2141308598109148
@@ -985,7 +1073,7 @@
       "name": "Right Closed Smile",
       "nameZh": "右眼閉眼",
       "group": "face",
-      "zIndex": 43,
+      "zIndex": 47,
       "pivot": [
         0.44473212517330163,
         0.2141308598109148
@@ -1007,7 +1095,7 @@
       "name": "Left Closed Smile",
       "nameZh": "左眼閉眼",
       "group": "face",
-      "zIndex": 44,
+      "zIndex": 48,
       "pivot": [
         0.5564693503664091,
         0.2141308598109148
@@ -1029,7 +1117,7 @@
       "name": "Mouth Cavity (Mask)",
       "nameZh": "口腔（遮罩）",
       "group": "face",
-      "zIndex": 45,
+      "zIndex": 49,
       "pivot": [
         0.5,
         0.27132029318025586
@@ -1051,7 +1139,7 @@
       "name": "Mouth Tongue",
       "nameZh": "舌頭",
       "group": "face",
-      "zIndex": 46,
+      "zIndex": 50,
       "pivot": [
         0.5,
         0.27132029318025586
@@ -1074,7 +1162,7 @@
       "name": "Upper Teeth",
       "nameZh": "上排牙齒",
       "group": "face",
-      "zIndex": 47,
+      "zIndex": 51,
       "pivot": [
         0.5,
         0.27132029318025586
@@ -1097,7 +1185,7 @@
       "name": "Open Lip Outline",
       "nameZh": "張嘴唇線",
       "group": "face",
-      "zIndex": 48,
+      "zIndex": 52,
       "pivot": [
         0.5,
         0.27132029318025586
@@ -1119,7 +1207,7 @@
       "name": "Rounded Pout O/U",
       "nameZh": "O 型嘟嘴",
       "group": "face",
-      "zIndex": 49,
+      "zIndex": 53,
       "pivot": [
         0.5,
         0.27132029318025586
@@ -1141,7 +1229,7 @@
       "name": "Closed Lip Line",
       "nameZh": "閉嘴微笑",
       "group": "face",
-      "zIndex": 50,
+      "zIndex": 54,
       "pivot": [
         0.5,
         0.27132029318025586
@@ -1163,7 +1251,7 @@
       "name": "Right Eyebrow (Path)",
       "nameZh": "右眉",
       "group": "face",
-      "zIndex": 51,
+      "zIndex": 55,
       "pivot": [
         0.44022659189938596,
         0.1807703570121325
@@ -1185,7 +1273,7 @@
       "name": "Left Eyebrow (Path)",
       "nameZh": "左眉",
       "group": "face",
-      "zIndex": 52,
+      "zIndex": 56,
       "pivot": [
         0.5597734081006139,
         0.1807703570121325
@@ -1207,7 +1295,7 @@
       "name": "Right Side Hair (3-Step)",
       "nameZh": "右側髮（三段擺錘）",
       "group": "hair",
-      "zIndex": 53,
+      "zIndex": 57,
       "pivot": [
         0.43692253416518123,
         0.08844393061519647
@@ -1229,7 +1317,7 @@
       "name": "Left Side Hair (3-Step)",
       "nameZh": "左側髮（三段擺錘）",
       "group": "hair",
-      "zIndex": 54,
+      "zIndex": 58,
       "pivot": [
         0.5633778347197465,
         0.08844393061519647
@@ -1251,7 +1339,7 @@
       "name": "Center Bangs & Crown",
       "nameZh": "瀏海與頭頂",
       "group": "hair",
-      "zIndex": 55,
+      "zIndex": 59,
       "pivot": [
         0.5,
         0.10807045610777322
@@ -1273,7 +1361,7 @@
       "name": "Bouncy Ahoge",
       "nameZh": "呆毛",
       "group": "hair",
-      "zIndex": 56,
+      "zIndex": 60,
       "pivot": [
         0.500901106654783,
         0.061192450876237585
@@ -1295,7 +1383,7 @@
       "name": "Gesture chinUpper_R",
       "nameZh": "托腮・上臂",
       "group": "body",
-      "zIndex": 57,
+      "zIndex": 61,
       "pivot": [
         0.49867233934079186,
         0.3068470623945435
@@ -1317,7 +1405,7 @@
       "name": "Gesture peaceFore_R",
       "nameZh": "比V・前臂與手",
       "group": "body",
-      "zIndex": 58,
+      "zIndex": 62,
       "pivot": [
         0.2512945632798574,
         0.4511204056671994
@@ -1339,7 +1427,7 @@
       "name": "Gesture thumbFore_R",
       "nameZh": "比讚・前臂與手",
       "group": "body",
-      "zIndex": 59,
+      "zIndex": 63,
       "pivot": [
         0.29995432263814614,
         0.5083098390365405
@@ -1361,7 +1449,7 @@
       "name": "Gesture chinFore_R",
       "nameZh": "托腮・前臂與手",
       "group": "body",
-      "zIndex": 60,
+      "zIndex": 64,
       "pivot": [
         0.4128930233709645,
         0.45242016551650255
@@ -1383,7 +1471,7 @@
       "name": "Gesture peaceFore_L",
       "nameZh": "左手比V・前臂與手",
       "group": "body",
-      "zIndex": 61,
+      "zIndex": 65,
       "pivot": [
         0.7487054367201424,
         0.4511204056671994
@@ -1405,7 +1493,7 @@
       "name": "Gesture thumbFore_L",
       "nameZh": "左手比讚・前臂與手",
       "group": "body",
-      "zIndex": 62,
+      "zIndex": 66,
       "pivot": [
         0.7000456773618537,
         0.5083098390365405
@@ -1434,6 +1522,15 @@
     "restBend": 0.17267979909423375,
     "upper0": 0.1447417478327335,
     "bend0": 1.3643768061509849
+  },
+  "flatArm": {
+    "restUpper": 0.226023587635511,
+    "restBend": 0.17267979909423375,
+    "upper0": 0.31616041439176784,
+    "bend0": 1.3079187639628211,
+    "stretchK": 1.774019048888697,
+    "stretchFrom": 50.562878113136264,
+    "stretchTo": 147.16506511038193
   },
   "gestArm": {
     "peace": {

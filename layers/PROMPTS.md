@@ -37,3 +37,8 @@ Original anime character design for a VTuber Live2D rigging master sheet. A chee
 ## 完整上臂（upper_arms.png，2026-12-12）
 上傳 master → 前綴同上，接著：Output ONLY the two UPPER ARMS (from the shoulder down to the elbow) … as complete, solid black jacket-sleeve tubes. Where the upper arm is hidden or cut off in the reference — behind the jacket body, behind the long hair, under the jacket shoulder seam or at the armpit — paint in the missing part … End each upper arm at the TOP with a smooth, rounded, dome-shaped shoulder cap (like a ball joint) … Stop each arm just below the elbow. Do NOT include the forearms, hands, torso …
 對齊 dx=0 dy=-1。原本 arms.png 的上臂靠肩膀那端被外套斜切成尖的（約 50–66 px 寬，袖子本身約 90 px），手舉高時像細棍子；換成這張後 build_rig 的上臂改用它，肩膀支點改在圓弧蓋圓心。
+
+## 平舉差分（flat/，2026-12-12，cwc 帳號）
+- `flat_master.png`（上傳 master）：Pose edit … EXCEPT her right arm: raise it straight out to the side, HORIZONTAL at shoulder height, like one arm of a T-pose … elbow straight … hand flat, palm facing DOWN, fingers together … jacket shoulder line flows smoothly into the top edge of the sleeve … 對齊 0 px。
+- `flat_arm.png`（同對話）：整隻平舉的手臂（補畫被頭髮擋住處、肩膀圓弧蓋）。`flat_fore.png`：前臂＋手，手肘端圓弧蓋。皆 0～1 px。
+NB3 為了塞進畫布把手臂畫短了（前臂＋手 601 px，垂下那隻 745 px）：build_rig 量出比例寫進 `flatArm.stretchK`，引擎沿前臂方向只拉長袖子那段。上臂抬高（raise > 0.55）且前臂接近水平時換這組（取代 mid）。
