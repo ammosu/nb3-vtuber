@@ -119,7 +119,8 @@ export class HandGestureDetector {
       if (!shape) {
         // 托腮：手（指節、指尖、手腕）有一點貼近下巴，而且手大致在下巴高度或更低。
         // 比 V／比讚優先（在臉旁比 V 很常見，不要被當成托腮）
-        if (hasFace) {
+        // 張開的手掌（揮手）不算：揮手經過臉旁很容易被誤判成托腮
+        if (hasFace && top?.categoryName !== 'Open_Palm') {
           const c = face[152];
           const near = [0, 4, 5, 8, 9, 13, 17].some((k) => hand[k] && dist(hand[k], c) < faceW * 0.35);
           if (near && (hand[0].y + hand[9].y) / 2 > c.y - faceW * 0.15) chin = true;
