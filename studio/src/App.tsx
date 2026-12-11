@@ -265,6 +265,11 @@ export function App() {
         if (cancelled) return;
 
         setManifest(data);
+        if (data.waveArm) {
+          // 揮手停在差分圖本身的角度（上臂稍微再往外一點）
+          const wa = data.waveArm;
+          armRef.current.setWavePose((wa.upper0 - wa.restUpper) / 1.4 + 0.06, (wa.bend0 - wa.restBend) / 2.45);
+        }
         const initialParts: Record<string, { visible: boolean; opacity: number }> = {};
         for (const p of data.parts) {
           initialParts[p.id] = { visible: p.visible, opacity: p.opacity };
@@ -580,10 +585,19 @@ export function App() {
       const arms = armRef.current.update(dt, now);
       for (const side of ['L', 'R'] as const) {
         const a = arms[side];
-        if (a.raise > 0.002 || Math.abs(a.elbow) > 0.002) {
+        if (Math.abs(a.raise) > 0.002 || Math.abs(a.elbow) > 0.002) {
           working[side === 'L' ? 'ParamArmRaiseL' : 'ParamArmRaiseR'] = a.raise;
           working[side === 'L' ? 'ParamElbowL' : 'ParamElbowR'] = a.elbow;
+          working[side === 'L' ? 'ParamWristL' : 'ParamWristR'] = a.wrist;
         }
+      }
+      // 揮手的連帶動作：身體、頭跟著傾斜；按鍵揮手時帶笑
+      working.ParamBodyAngleZ += arms.bodyZ;
+      working.ParamAngleZ += arms.headZ;
+      if (arms.smile > 0.01) {
+        working.ParamMouthForm = Math.max(working.ParamMouthForm, 0.75 * arms.smile);
+        working.ParamEyeLSmile = Math.max(working.ParamEyeLSmile, 0.35 * arms.smile);
+        working.ParamEyeRSmile = Math.max(working.ParamEyeRSmile, 0.35 * arms.smile);
       }
 
       if (audioActiveRef.current) {

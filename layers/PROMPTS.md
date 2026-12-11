@@ -13,3 +13,13 @@ Original anime character design for a VTuber Live2D rigging master sheet. A chee
 各層描述沿用 [nb3-live2d 的 prompts.md](https://github.com/ammosu/nb3-live2d/blob/main/medium/prompts.md)，服裝字詞換成黑外套／白 T 恤／紅格裙，沒有包包。extra/forearms.png 是前臂＋手（揮手用，尚未接進 rig）。
 
 對齊：face_cutout/features/bangs_only/hair_sides/arms/cardigan/body_inner/skirt 最佳位移皆 0 px。
+
+## 舉手揮手差分（wave/，2026-12-11，pang2258 帳號）
+設定同上。全部 0 px 對齊（wave_master 對 master、各圖層對 wave_master）。
+
+- `wave_master.png`（上傳 master）：Pose edit for Live2D rigging. … Redraw the SAME character, identical in every way … EXCEPT the arm on the viewer's LEFT side (her right arm): raise it in a friendly greeting wave. … the elbow is bent so the forearm points almost straight up, and the open hand is at about head height … The hand is open with the palm facing the viewer and the five fingers spread naturally …
+- `wave_arm.png`（同一對話）：Output ONLY her raised waving arm … Where the long mint hair passes in front of the sleeve, repaint the hidden part …
+- `wave_hand.png`：Output ONLY her open waving HAND … Extend the wrist slightly down so it would continue under the ribbed sleeve cuff …
+- `wave_fore.png`：Output ONLY the FOREARM … At the elbow end, close the sleeve with a smooth rounded elbow cap …
+
+`build_rig.py` 拆成 waveUpper／waveFore／waveHand（左手鏡像），rig.json 的 `waveArm` 記錄兩組圖的原生角度；前臂舉過水平後引擎從垂下的手換成這組。

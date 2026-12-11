@@ -31,6 +31,8 @@ export type ParamId =
   | 'ParamArmRaiseR'
   | 'ParamElbowL'
   | 'ParamElbowR'
+  | 'ParamWristL'
+  | 'ParamWristR'
   | 'ParamBreath'
   | 'ParamCatEarGlow'
   // Live2D Physics3 Multi-Stage Pendulum Outputs
@@ -109,6 +111,8 @@ export interface RigManifest {
   /** 瀏海投影：濃度（預設 0.2）、往下位移的畫布像素（預設 11） */
   bangsShadowOpacity?: number;
   bangsShadowDy?: number;
+  /** 舉手揮手差分的原生角度（弧度，角色右手慣例：0 = 垂下，正 = 往外）；有這組才會用 wave* 部件 */
+  waveArm?: { restUpper: number; restBend: number; upper0: number; bend0: number };
   eyeLCenter: [number, number];
   eyeRCenter: [number, number];
   mouthCenter: [number, number];
@@ -222,10 +226,12 @@ export const PARAM_DEFINITIONS: ParamDefinition[] = [
   { id: 'ParamBodyAngleZ', label: 'Body Z', labelZh: '身体倾斜', group: 'body', min: -12, max: 12, defaultValue: 0, step: 0.5, unit: '°' },
   { id: 'ParamArmL', label: 'Left Arm', labelZh: '左臂摆动', group: 'body', min: -1, max: 1, defaultValue: 0, step: 0.02 },
   { id: 'ParamArmR', label: 'Right Arm', labelZh: '右臂摆动', group: 'body', min: -1, max: 1, defaultValue: 0, step: 0.02 },
-  { id: 'ParamArmRaiseL', label: 'Left Arm Raise', labelZh: '左臂抬起', group: 'body', min: 0, max: 1, defaultValue: 0, step: 0.01 },
-  { id: 'ParamArmRaiseR', label: 'Right Arm Raise', labelZh: '右臂抬起', group: 'body', min: 0, max: 1, defaultValue: 0, step: 0.01 },
+  { id: 'ParamArmRaiseL', label: 'Left Arm Raise', labelZh: '左臂抬起', group: 'body', min: -0.3, max: 1, defaultValue: 0, step: 0.01 },
+  { id: 'ParamArmRaiseR', label: 'Right Arm Raise', labelZh: '右臂抬起', group: 'body', min: -0.3, max: 1, defaultValue: 0, step: 0.01 },
   { id: 'ParamElbowL', label: 'Left Elbow', labelZh: '左手肘弯曲', group: 'body', min: -0.3, max: 1.2, defaultValue: 0, step: 0.01 },
   { id: 'ParamElbowR', label: 'Right Elbow', labelZh: '右手肘弯曲', group: 'body', min: -0.3, max: 1.2, defaultValue: 0, step: 0.01 },
+  { id: 'ParamWristL', label: 'Left Wrist', labelZh: '左手腕', group: 'body', min: -1, max: 1, defaultValue: 0, step: 0.01 },
+  { id: 'ParamWristR', label: 'Right Wrist', labelZh: '右手腕', group: 'body', min: -1, max: 1, defaultValue: 0, step: 0.01 },
   { id: 'ParamBreath', label: 'Breath', labelZh: '呼吸', group: 'body', min: 0, max: 1, defaultValue: 0.5, step: 0.01 },
   { id: 'ParamCatEarGlow', label: 'Cat Ear LED', labelZh: '猫耳灯效', group: 'body', min: 0, max: 1.5, defaultValue: 0.9, step: 0.01 },
 

@@ -327,6 +327,17 @@ export class Live2DWebGLRenderer {
     }
   }
 
+  /** 0 = 用垂下的手，1 = 用舉手差分；依前臂的絕對角度（舉過水平才換）。 */
+  private waveBlend(p: ParamValues, manifest: RigManifest, isLeft: boolean): number {
+    const wa = manifest.waveArm;
+    if (!wa || !this.partMap.has(isLeft ? 'waveFore_L' : 'waveFore_R')) return 0;
+    const raise = Math.max(-0.3, Math.min(1, isLeft ? p.ParamArmRaiseL : p.ParamArmRaiseR));
+    const elbow = isLeft ? p.ParamElbowL : p.ParamElbowR;
+    const fore = wa.restUpper + raise * 1.4 + wa.restBend + elbow * 2.45;
+    const t = Math.max(0, Math.min(1, (fore - 1.4) / 0.18));
+    return t * t * (3 - 2 * t);
+  }
+
   private deformPart(
     part: LoadedPart,
     p: ParamValues,
@@ -404,6 +415,11 @@ export class Live2DWebGLRenderer {
     const b = part.meta.bounds;
 
     let opacity = part.meta.opacity;
+    // 手臂差分：前臂舉過水平後，從「垂下的手」換成 NB3 畫的「舉手、手掌朝前」那組
+    if (id.startsWith('wave') || id.startsWith('arm_') || id.startsWith('forearm_')) {
+      const w = this.waveBlend(p, manifest, id.endsWith('_L'));
+      opacity *= id.startsWith('wave') ? w : 1 - w;
+    }
     let ledGlow = 0;
     let cheekBlush = 0;
     let sparkleBoost = 0;
@@ -680,22 +696,30 @@ export class Live2DWebGLRenderer {
         y -= Math.abs(p.ParamRibbonSway) * 6.5 * tipPow;
         [x, y] = rotate2D(x, y, rootX, rootY, p.ParamRibbonSway * 0.16);
         [x, y] = evalBodyPoint(x, y, 0.96, true);
-      } else if (id === 'arm_R' || id === 'arm_L' || id === 'forearm_R' || id === 'forearm_L') {
+      } else if (id === 'arm_R' || id === 'arm_L' || id === 'forearm_R' || id === 'forearm_L' || id.startsWith('wave')) {
         const isLeft = id.endsWith('_L');
-        const isFore = id.startsWith('forearm');
-        // 前臂的 pivot 是手肘；肩膀 pivot 取同側上臂
-        const upper = isFore ? this.partMap.get(isLeft ? 'arm_L' : 'arm_R') : part;
+        const isWave = id.startsWith('wave');
+        const isHand = id.startsWith('waveHand');
+        const isFore = id.startsWith('forearm') || id.startsWith('waveFore') || isHand;
+        // 前臂的 pivot 是手肘；肩膀 pivot 取同側上臂（揮手差分用自己的上臂）
+        const upper = isWave
+          ? this.partMap.get(isLeft ? 'waveUpper_L' : 'waveUpper_R')
+          : isFore ? this.partMap.get(isLeft ? 'arm_L' : 'arm_R') : part;
+        const elbowPart = isHand ? this.partMap.get(isLeft ? 'waveFore_L' : 'waveFore_R') : part;
         const shoulderX = (upper ?? part).meta.pivot[0] * W;
         const shoulderY = (upper ?? part).meta.pivot[1] * H;
         const armParam = isLeft ? p.ParamArmL : p.ParamArmR;
         const sideSign = isLeft ? -1 : 1; // 角色右手（畫面左）正角度＝往外抬
         // 抬手：上臂繞肩膀往外最多約 80°；彎手肘：前臂繞手肘往上最多約 140°
-        const raise = Math.max(0, Math.min(1, isLeft ? p.ParamArmRaiseL : p.ParamArmRaiseR));
+        const raise = Math.max(-0.3, Math.min(1, isLeft ? p.ParamArmRaiseL : p.ParamArmRaiseR));
         const elbow = isLeft ? p.ParamElbowL : p.ParamElbowR;
-        const raiseRad = raise * 1.4 * sideSign;
-        const elbowRad = elbow * 2.45 * sideSign;
+        const wa = manifest.waveArm;
+        // 揮手差分本身已經是舉手的姿勢：只轉「目前角度 − 圖上的角度」
+        const raiseRad = (raise * 1.4 + (isWave && wa ? wa.restUpper - wa.upper0 : 0)) * sideSign;
+        const elbowRad = (elbow * 2.45 + (isWave && wa ? wa.restBend - wa.bend0 : 0)) * sideSign;
+        const wristRad = (isLeft ? p.ParamWristL : p.ParamWristR) * 0.5 * sideSign;
         // 手抬起來後，呼吸與裙擺帶動的晃動逐漸減弱
-        const swingDamp = 1 - raise * 0.85;
+        const swingDamp = 1 - Math.min(1, Math.max(raise, elbow * 0.6)) * 0.85;
 
         const breathSwing = (breath - 0.5) * 0.048 * (isLeft ? -1 : 1) * swingDamp;
         const physicsSwing = (p.ParamSkirtSway * 0.058 + bzRad * 0.25) * swingDamp;
@@ -704,8 +728,12 @@ export class Live2DWebGLRenderer {
         const cuffWeight = Math.pow(v, 1.65);
         x += p.ParamRibbonSway * (isFore ? 9.5 : 3.0) * cuffWeight * swingDamp;
 
+        if (isHand && Math.abs(wristRad) > 1e-4) {
+          [x, y] = rotate2D(x, y, part.meta.pivot[0] * W, part.meta.pivot[1] * H, wristRad);
+        }
         if (isFore && Math.abs(elbowRad) > 1e-4) {
-          [x, y] = rotate2D(x, y, part.meta.pivot[0] * W, part.meta.pivot[1] * H, elbowRad);
+          const ep = (elbowPart ?? part).meta.pivot;
+          [x, y] = rotate2D(x, y, ep[0] * W, ep[1] * H, elbowRad);
         }
         [x, y] = rotate2D(x, y, shoulderX, shoulderY, breathSwing + physicsSwing + manualSwing + raiseRad);
         // Pin shoulder cleanly to exact unified body FK!
