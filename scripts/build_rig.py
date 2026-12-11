@@ -352,7 +352,23 @@ def neck_shadow():
 if PARTS.exists():
     shutil.rmtree(PARTS)
 PARTS.mkdir(parents=True)
-arm_R, arm_L = split_lr(L["arms"])
+# 完整上臂（NB3 補畫被外套、頭髮擋住的部分，肩膀頂端是圓弧蓋）：手舉高時肩膀那端才不會變細
+UPPER_FULL = (SRC / "upper_arms.png").exists()
+arm_R, arm_L = split_lr(load("upper_arms") if UPPER_FULL else L["arms"])
+
+
+def shoulder_pt(mask, right):
+    """肩膀支點（2K 座標）。有完整上臂時取肩膀圓弧蓋的圓心，轉動時肩膀那顆「球」留在原地。"""
+    x0, y0, x1, y1 = bbox(mask)
+    if UPPER_FULL:
+        xs = np.nonzero(mask[y0 + 60])[0]
+        r = (xs.max() - xs.min()) / 2
+        cy = int(y0 + r)
+        xs = np.nonzero(mask[cy])[0]
+        return float((xs.min() + xs.max()) / 2), float(cy)
+    xs = np.nonzero(mask[y0 + 10])[0]
+    return float(xs.max() - 10 if right else xs.min() + 10), float(y0 + 25)
+
 # 手肘關節（有 forearms.png 才拆）：前臂＝NB3 前臂圖層（頂端是圓弧手肘蓋）；上臂＝手肘中心以上＋同心圓蓋
 ELBOW = {}
 fore_R = fore_L = None
@@ -479,10 +495,7 @@ def _pose_set(P, mirror=True):
         return float(np.arctan2(-vx, vy))
 
     # 垂下那隻手（arm_R/forearm_R）的原生角度：肩→手肘、手肘→指尖
-    _rs = arm_R[..., 3] > 100
-    _rx0, _ry0, _rx1, _ry1 = bbox(_rs)
-    _rsx = float(np.nonzero(_rs[_ry0 + 10])[0].max() - 10)
-    _rsy = float(_ry0 + 25)
+    _rsx, _rsy = shoulder_pt(arm_R[..., 3] > 100, True)
     _rex, _rey = ELBOW["R"][0], ELBOW["R"][1]
     _ff = fore_R[..., 3] > 100
     _fy1b = bbox(_ff)[3]
@@ -614,9 +627,7 @@ def top_pivot(mask, dy=20):
 
 
 def arm_pivot(mask, right):
-    x0, y0, x1, y1 = bbox(mask)
-    xs = np.nonzero(mask[y0 + 10])[0]
-    return cpt(xs.max() - 10 if right else xs.min() + 10, y0 + 25)
+    return cpt(*shoulder_pt(mask, right))
 
 
 def center(mask):

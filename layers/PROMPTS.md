@@ -33,3 +33,7 @@ Original anime character design for a VTuber Live2D rigging master sheet. A chee
 ## 手勢差分（peace／thumb／chin，2026-12-11，pang2258 帳號）
 每個手勢：上傳 master → `<g>_master`（Pose edit … EXCEPT her right arm: PEACE SIGN beside her face／THUMBS UP at chest height／hand resting under her chin）→ 同對話 `<g>_arm`（整隻手臂，補畫被頭髮擋住處）→ `<g>_fore`（前臂＋手，手肘端圓弧蓋）。皆 0 px 對齊。
 托腮第一次沒出圖，開新對話改寫 prompt 後成功。build_rig.py 拆成 `<g>Upper_R`／`<g>Fore_R`，前臂與手放最上層（托腮連上臂也放最上層）。
+
+## 完整上臂（upper_arms.png，2026-12-12）
+上傳 master → 前綴同上，接著：Output ONLY the two UPPER ARMS (from the shoulder down to the elbow) … as complete, solid black jacket-sleeve tubes. Where the upper arm is hidden or cut off in the reference — behind the jacket body, behind the long hair, under the jacket shoulder seam or at the armpit — paint in the missing part … End each upper arm at the TOP with a smooth, rounded, dome-shaped shoulder cap (like a ball joint) … Stop each arm just below the elbow. Do NOT include the forearms, hands, torso …
+對齊 dx=0 dy=-1。原本 arms.png 的上臂靠肩膀那端被外套斜切成尖的（約 50–66 px 寬，袖子本身約 90 px），手舉高時像細棍子；換成這張後 build_rig 的上臂改用它，肩膀支點改在圓弧蓋圓心。
