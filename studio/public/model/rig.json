@@ -212,8 +212,8 @@
         0.5003003688849277,
         0.3376800014284056
       ],
-      "meshCols": 14,
-      "meshRows": 12,
+      "meshCols": 22,
+      "meshRows": 30,
       "src": "./model/parts/jacket_torso.png",
       "bounds": {
         "x": 242,

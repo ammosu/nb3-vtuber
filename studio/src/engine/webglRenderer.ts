@@ -197,7 +197,7 @@ export class Live2DWebGLRenderer {
     }
     const raise = Math.max(-0.3, Math.min(1, isLeft ? p.ParamArmRaiseL : p.ParamArmRaiseR));
     const elbow = isLeft ? p.ParamElbowL : p.ParamElbowR;
-    const fore = wa.restUpper + raise * 1.4 + wa.restBend + elbow * 2.45;
+    const fore = wa.restUpper + raise * 1.4 + wa.restBend + elbow * 2.45 - this.restStraighten(raise, manifest);
     const d = Math.abs(fore - (ga.upper0 + ga.bend0));
     this.skinOn[side] = d < (this.skinOn[side] ? 1.05 : 0.95);
     return this.skinOn[side] ? g : null;
@@ -366,13 +366,20 @@ export class Live2DWebGLRenderer {
    * 三組手臂圖（垂下 rest／抬到一半 mid／舉手 wave）的混合權重。
    * 依前臂的絕對角度，在相鄰兩組「圖上原本角度」的中點附近換圖。
    */
+  /** 抬手時把垂下那隻手原本的彎度拉直多少（弧度）；raise 0.35 以下不動，0.85 以上全拉直 */
+  private restStraighten(raise: number, manifest: RigManifest): number {
+    const rb = manifest.waveArm?.restBend ?? 0;
+    const k = Math.max(0, Math.min(1, (raise - 0.35) / 0.5));
+    return rb * k * k * (3 - 2 * k);
+  }
+
   private poseWeights(p: ParamValues, manifest: RigManifest, isLeft: boolean): { rest: number; mid: number; wave: number } {
     const wa = manifest.waveArm;
     const raise = Math.max(-0.3, Math.min(1, isLeft ? p.ParamArmRaiseL : p.ParamArmRaiseR));
     const elbow = isLeft ? p.ParamElbowL : p.ParamElbowR;
     const out = { rest: 1, mid: 0, wave: 0 };
     if (!wa) return out;
-    const fore = wa.restUpper + raise * 1.4 + wa.restBend + elbow * 2.45;
+    const fore = wa.restUpper + raise * 1.4 + wa.restBend + elbow * 2.45 - this.restStraighten(raise, manifest);
     const sets: { key: 'rest' | 'mid' | 'wave'; F: number }[] = [{ key: 'rest', F: wa.restUpper + wa.restBend }];
     const ma = manifest.midArm;
     if (ma && this.partMap.has(isLeft ? 'midFore_L' : 'midFore_R')) sets.push({ key: 'mid', F: ma.upper0 + ma.bend0 });
@@ -698,6 +705,20 @@ export class Live2DWebGLRenderer {
       0.24 + mouthOpen * 0.92 + mouthFunnel * 0.24 - mouthPucker * 0.16;
     const mouthShiftX = mouthX * 7.5;
 
+    // 外套肩膀蒙皮用：兩側肩膀支點與抬手角度（只取往外抬的部分，0.85 倍讓布料比手臂慢一點）
+    const shoulderSkin: { x: number; y: number; out: number; rad: number }[] = [];
+    if (id === 'jacket_torso') {
+      for (const isL of [false, true]) {
+        const ap = this.partMap.get(isL ? 'arm_L' : 'arm_R')?.meta.pivot;
+        const raise = Math.max(0, Math.min(1, isL ? p.ParamArmRaiseL : p.ParamArmRaiseR));
+        if (ap && raise > 0.01) shoulderSkin.push({ x: ap[0] * W, y: ap[1] * H, out: isL ? -1 : 1, rad: raise * 1.4 * (isL ? -1 : 1) * 0.85 });
+      }
+    }
+    const smooth01 = (t: number) => {
+      const k = Math.max(0, Math.min(1, t));
+      return k * k * (3 - 2 * k);
+    };
+
     for (let i = 0; i < base.length; i += 2) {
       const bx0 = base[i];
       const by0 = base[i + 1];
@@ -720,6 +741,14 @@ export class Live2DWebGLRenderer {
         const lapelSpread = (u - 0.5) * (breath * 7.8 + Math.abs(bx) * 3.5) * (0.35 + v * 0.65);
         const hemFloat = p.ParamSkirtSway * 7.0 * Math.pow(v, 1.5);
         x += lapelSpread + hemFloat;
+        // 抬手時外套肩膀跟著手臂轉（像骨架蒙皮）：肩線順著接到袖子上緣，不會留一塊鼓起的肩膀
+        for (const sh of shoulderSkin) {
+          const o = (sh.x - bx0) * sh.out; // 往外為正
+          const t = by0 - sh.y;
+          // 只帶肩膀支點「外側、齊高或以下」那塊（蓋在上臂上的外套側片）；支點以上的肩頂不動，否則會往脖子那邊轉、露出底下的 T 恤
+          const w = smooth01((o + 15) / 55) * smooth01((t + 25) / 45) * (1 - smooth01((t - 40) / 110));
+          if (w > 1e-3) [x, y] = rotate2D(x, y, sh.x, sh.y, sh.rad * w);
+        }
         [x, y] = evalBodyPoint(x, y, 1.1, true);
       } else if (id === 'skirt_pleated') {
         const [wdx, wdy] = evalCubicWarpDelta(u, v, this.warpDx, this.warpDy);
@@ -801,7 +830,9 @@ export class Live2DWebGLRenderer {
         // 揮手差分本身已經是舉手的姿勢：只轉「目前角度 − 圖上的角度」
         // 差分前臂：先繞自己的手肘轉到「垂下的上臂＋目前彎曲」該有的角度，再平移到垂下那隻手的手肘
         const raiseRad = raise * 1.4 * sideSign;
-        const elbowRad = (elbow * 2.45 + (isWave && wa ? wa.restBend - wa.bend0 + wa.restUpper - wa.upper0 : 0)) * sideSign;
+        // 垂下那隻手原本就彎約 10°：手臂抬到接近水平時把它拉直，平舉才不會手肘往下垂
+        const straighten = this.restStraighten(raise, manifest);
+        const elbowRad = (elbow * 2.45 - straighten + (isWave && wa ? wa.restBend - wa.bend0 + wa.restUpper - wa.upper0 : 0)) * sideSign;
         const wristRad = (isLeft ? p.ParamWristL : p.ParamWristR) * 0.5 * sideSign;
         // 手抬起來後，呼吸與裙擺帶動的晃動逐漸減弱
         const swingDamp = 1 - Math.min(1, Math.max(raise, elbow * 0.6)) * 0.85;
@@ -1170,10 +1201,36 @@ export class Live2DWebGLRenderer {
     }
   }
 
-  public render(params: ParamValues, options: RenderOptions): void {
+  private foreFront: Record<'L' | 'R', boolean> = { L: false, R: false };
+
+  /**
+   * 手臂的保護：
+   * - 前臂最多轉到「朝上再多一點」，不會繞過頭頂、手蓋到臉上（手動滑桿拉到底時會發生）。
+   * - 前臂往身體內側彎時，改畫在身體前面，否則整段被外套、裙子擋住，看起來像手斷了。
+   */
+  private guardArms(params: ParamValues, manifest: RigManifest): ParamValues {
+    const wa = manifest.waveArm;
+    if (!wa) return params;
+    const out = { ...params };
+    for (const side of ['L', 'R'] as const) {
+      const rk = side === 'L' ? 'ParamArmRaiseL' : 'ParamArmRaiseR';
+      const ek = side === 'L' ? 'ParamElbowL' : 'ParamElbowR';
+      const raise = Math.max(-0.3, Math.min(1, out[rk]));
+      const base = wa.restUpper + raise * 1.4 + wa.restBend - this.restStraighten(raise, manifest);
+      const MAX_FORE = 3.35; // 約 190°：前臂朝上、稍微往頭的方向
+      out[ek] = Math.min(out[ek], (MAX_FORE - base) / 2.45);
+      const fore = base + out[ek] * 2.45;
+      // 遲滯：0.05 以下換到前面，0.15 以上換回後面
+      this.foreFront[side] = this.foreFront[side] ? fore < 0.15 : fore < 0.05;
+    }
+    return out;
+  }
+
+  public render(rawParams: ParamValues, options: RenderOptions): void {
     const gl = this.gl;
     const manifest = this.manifest;
     if (!manifest || this.parts.length === 0) return;
+    const params = this.guardArms(rawParams, manifest);
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const displayW = Math.max(1, Math.floor(this.canvas.clientWidth * dpr));
@@ -1209,7 +1266,18 @@ export class Live2DWebGLRenderer {
     const axNorm = params.ParamAngleX / 30;
     const bangsPart = this.partMap.get('hair_bangs');
 
-    for (const part of this.parts) {
+    // 繪製順序：前臂往內彎時，把垂下那組前臂移到外套後面一層（在外套之上、頭髮之下）
+    let drawList = this.parts;
+    if (this.foreFront.L || this.foreFront.R) {
+      const moving = this.parts.filter(
+        (q) => (q.meta.id === 'forearm_R' && this.foreFront.R) || (q.meta.id === 'forearm_L' && this.foreFront.L)
+      );
+      const rest = this.parts.filter((q) => !moving.includes(q));
+      const at = rest.findIndex((q) => q.meta.id === 'jacket_torso');
+      drawList = at >= 0 ? [...rest.slice(0, at + 1), ...moving, ...rest.slice(at + 1)] : this.parts;
+    }
+
+    for (const part of drawList) {
       if (!part.meta.visible) continue;
       const st = states.get(part.meta.id)!;
       if (st.opacity <= 0.004) continue;

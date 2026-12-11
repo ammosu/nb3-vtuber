@@ -679,6 +679,9 @@ for z, (pid, _, _) in enumerate(layers):
         r = repo[pid] if pid in repo else {**repo[pid.replace("forearm", "arm")], "name": ("Right" if pid.endswith("R") else "Left") + " Forearm & Hand"}
     p = {"id": pid, "name": r["name"], "nameZh": r["nameZh"], "group": r["group"], "zIndex": z,
          "pivot": [float(v) for v in pivots[pid]], "meshCols": r["meshCols"], "meshRows": r["meshRows"]}
+    if pid == "jacket_torso":
+        # 外套肩膀要跟著抬手的手臂一起轉（肩線接到袖子上緣），網格要夠密才轉得平順
+        p["meshCols"], p["meshRows"] = 22, 30
     if pid in clip:
         p["clipBy"] = clip[pid]
     p.update(saved[pid])
