@@ -19,6 +19,7 @@ import { Live2DPhysicsEngine } from './engine/physics';
 import { Live2DWebGLRenderer } from './engine/webglRenderer';
 import { AudioLipSyncAnalyzer, WebcamFaceTracker } from './engine/faceTracker';
 import { ArmController, type ArmSide } from './engine/armControl';
+import { GestureController, type GestureName } from './engine/gestureControl';
 import { ArmTracker } from './engine/armTracker';
 import { TopToolbar } from './components/TopToolbar';
 import { TrackingDock } from './components/TrackingDock';
@@ -142,6 +143,7 @@ export function App() {
   const trackerRef = useRef<WebcamFaceTracker>(new WebcamFaceTracker());
   const audioRef = useRef<AudioLipSyncAnalyzer>(new AudioLipSyncAnalyzer());
   const armRef = useRef<ArmController>(new ArmController());
+  const gestureRef = useRef<GestureController>(new GestureController());
   // 除錯用：直接指定手臂姿勢（__studioDemo.setArmOverride），會取代追手的結果
   const armOverrideRef = useRef<{ L: { raise: number; elbow: number } | null; R: { raise: number; elbow: number } | null }>({ L: null, R: null });
   const armTrackerRef = useRef<ArmTracker>(new ArmTracker());
@@ -274,6 +276,10 @@ export function App() {
           const r = 0.06;
           armRef.current.setWavePose(r, (wa.upper0 + wa.bend0 - wa.restUpper - wa.restBend - r * 1.4) / 2.45);
         }
+        if (data.midArm) {
+          const ma = data.midArm;
+          gestureRef.current.setMidPose(0.06, (ma.upper0 + ma.bend0 - ma.restUpper - ma.restBend - 0.06 * 1.4) / 2.45);
+        }
         const initialParts: Record<string, { visible: boolean; opacity: number }> = {};
         for (const p of data.parts) {
           initialParts[p.id] = { visible: p.visible, opacity: p.opacity };
@@ -335,6 +341,10 @@ export function App() {
       const k = e.key.toLowerCase();
       if (k === 'w') armRef.current.triggerWave('R', performance.now());
       else if (k === 'q') armRef.current.triggerWave('L', performance.now());
+      else if (k === '1') gestureRef.current.trigger('peace', performance.now());
+      else if (k === '2') gestureRef.current.trigger('thumb', performance.now());
+      else if (k === '3') gestureRef.current.trigger('chin', performance.now());
+      else if (k === '4') gestureRef.current.laugh(performance.now());
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -589,6 +599,10 @@ export function App() {
         armRef.current.setTracked('L', armOverrideRef.current.L);
         armRef.current.setTracked('R', armOverrideRef.current.R);
       }
+      // 手勢：出手／收手時接管右手
+      const gest = gestureRef.current.update(now);
+      if (gest.armR) armRef.current.setTracked('R', gest.armR);
+      rendererRef.current?.setGesture(gest.show, gest.show ? gest.settle : 0);
       const arms = armRef.current.update(dt, now);
       for (const side of ['L', 'R'] as const) {
         const a = arms[side];
@@ -605,6 +619,22 @@ export function App() {
         working.ParamMouthForm = Math.max(working.ParamMouthForm, 0.75 * arms.smile);
         working.ParamEyeLSmile = Math.max(working.ParamEyeLSmile, 0.35 * arms.smile);
         working.ParamEyeRSmile = Math.max(working.ParamEyeRSmile, 0.35 * arms.smile);
+      }
+
+      // 手勢與哈哈笑的表情：角度、睜眼、眼球、眉毛用加的；笑、臉紅、張嘴取較大值
+      if (gest.headKeep < 1) {
+        working.ParamAngleX *= gest.headKeep;
+        working.ParamAngleY *= gest.headKeep;
+        working.ParamAngleZ *= gest.headKeep;
+      }
+      for (const [key, v] of Object.entries(gest.face)) {
+        if (v === undefined) continue;
+        const id = key as keyof typeof working;
+        if (/Smile|Cheek|MouthOpen/.test(key) || (key === 'ParamMouthForm' && v > 0)) {
+          working[id] = Math.max(working[id], v);
+        } else {
+          working[id] += v;
+        }
       }
 
       if (audioActiveRef.current) {
@@ -995,6 +1025,7 @@ export function App() {
             activeExpressionId={activeExpressionId}
             onSelectExpression={handleSelectExpression}
             onWave={(side) => armRef.current.triggerWave(side, performance.now())}
+            onAction={(a) => (a === 'laugh' ? gestureRef.current.laugh(performance.now()) : gestureRef.current.trigger(a, performance.now()))}
             handTracking={handTracking}
             onToggleHandTracking={handleToggleHandTracking}
             activeVowelId={activeVowelId}

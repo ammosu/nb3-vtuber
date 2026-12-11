@@ -28,6 +28,7 @@ interface TrackingDockProps {
   activeVowelId: VowelPreset['id'] | null;
   onSelectVowel: (vowel: VowelPreset) => void;
   onWave?: (side: 'L' | 'R') => void;
+  onAction?: (a: 'peace' | 'thumb' | 'chin' | 'laugh') => void;
   handTracking?: boolean;
   onToggleHandTracking?: () => void;
   trackingConfig: FaceTrackingConfig;
@@ -46,6 +47,7 @@ export const TrackingDock: React.FC<TrackingDockProps> = ({
   activeExpressionId,
   onSelectExpression,
   onWave,
+  onAction,
   handTracking,
   onToggleHandTracking,
   activeVowelId,
@@ -168,6 +170,27 @@ export const TrackingDock: React.FC<TrackingDockProps> = ({
                 {t.handTracking}
               </button>
             )}
+          </div>
+        )}
+        {onAction && (
+          <div className="grid grid-cols-4 gap-1.5 pt-1.5">
+            {([['peace', t.actPeace, '1'], ['thumb', t.actThumb, '2'], ['chin', t.actChin, '3'], ['laugh', t.actLaugh, '4']] as const).map(([a, label, key]) => (
+              <button
+                key={a}
+                type="button"
+                onClick={() => onAction(a)}
+                title={key}
+                className="md3-interactive h-8 px-1 rounded-[11px] text-[12px] font-medium cursor-pointer flex items-center justify-center gap-1"
+                style={{
+                  background: 'var(--md-sys-color-surface-container)',
+                  color: 'var(--md-sys-color-on-surface)',
+                  border: '1px solid var(--md-sys-color-outline-variant)',
+                }}
+              >
+                <span>{label}</span>
+                <kbd className="text-[10px] opacity-60 font-mono">{key}</kbd>
+              </button>
+            ))}
           </div>
         )}
       </section>

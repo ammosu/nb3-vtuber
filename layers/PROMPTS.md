@@ -29,3 +29,7 @@ Original anime character design for a VTuber Live2D rigging master sheet. A chee
 - `mid_arm.png`、`mid_fore.png`、`mid_hand.png`：同 wave 的三種拆法。皆 0 px 對齊。
 
 引擎依前臂角度在「垂下／抬到一半／舉手」三組間硬切換（有遲滯，不做半透明交疊）；上臂三組都用垂下那隻，差分只換前臂與手掌並接在同一個手肘上。
+
+## 手勢差分（peace／thumb／chin，2026-12-11，pang2258 帳號）
+每個手勢：上傳 master → `<g>_master`（Pose edit … EXCEPT her right arm: PEACE SIGN beside her face／THUMBS UP at chest height／hand resting under her chin）→ 同對話 `<g>_arm`（整隻手臂，補畫被頭髮擋住處）→ `<g>_fore`（前臂＋手，手肘端圓弧蓋）。皆 0 px 對齊。
+托腮第一次沒出圖，開新對話改寫 prompt 後成功。build_rig.py 拆成 `<g>Upper_R`／`<g>Fore_R`，前臂與手放最上層（托腮連上臂也放最上層）。

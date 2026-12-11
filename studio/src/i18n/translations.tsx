@@ -76,6 +76,10 @@ export interface TranslationDict {
   startingCamera: string;
   startTracking: string;
   waveRight: string;
+  actPeace: string;
+  actThumb: string;
+  actChin: string;
+  actLaugh: string;
   waveLeft: string;
   handTracking: string;
   startFrontTracking: string;
@@ -184,6 +188,10 @@ const ZH_CN: TranslationDict = {
   startingCamera: '正在启动...',
   startTracking: '开启面捕',
   waveRight: '挥右手',
+  actPeace: '比V',
+  actThumb: '点赞',
+  actChin: '托腮',
+  actLaugh: '哈哈',
   waveLeft: '挥左手',
   handTracking: '追手',
   startFrontTracking: '开启前置面捕',
@@ -351,6 +359,10 @@ const ZH_TW: TranslationDict = {
   startingCamera: '啟動中...',
   startTracking: '開啟面捕',
   waveRight: '揮右手',
+  actPeace: '比V',
+  actThumb: '比讚',
+  actChin: '托腮',
+  actLaugh: '哈哈',
   waveLeft: '揮左手',
   handTracking: '追手',
   startFrontTracking: '開啟前置面捕',
@@ -518,6 +530,10 @@ const EN: TranslationDict = {
   startingCamera: 'Starting...',
   startTracking: 'Start Tracking',
   waveRight: 'Wave R',
+  actPeace: 'Peace',
+  actThumb: 'Thumbs',
+  actChin: 'Think',
+  actLaugh: 'Laugh',
   waveLeft: 'Wave L',
   handTracking: 'Hands',
   startFrontTracking: 'Start Front Camera',
@@ -685,6 +701,10 @@ const JA: TranslationDict = {
   startingCamera: '起動中...',
   startTracking: 'トラッキング開始',
   waveRight: '右手を振る',
+  actPeace: 'ピース',
+  actThumb: 'グッド',
+  actChin: '考える',
+  actLaugh: '笑う',
   waveLeft: '左手を振る',
   handTracking: '手の追跡',
   startFrontTracking: 'フロントカメラ開始',
@@ -852,6 +872,10 @@ const KO: TranslationDict = {
   startingCamera: '시작 중...',
   startTracking: '트래킹 시작',
   waveRight: '오른손 흔들기',
+  actPeace: '브이',
+  actThumb: '따봉',
+  actChin: '생각',
+  actLaugh: '웃기',
   waveLeft: '왼손 흔들기',
   handTracking: '손 추적',
   startFrontTracking: '전면 카메라 시작',

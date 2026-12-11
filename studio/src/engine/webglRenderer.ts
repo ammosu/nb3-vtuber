@@ -168,6 +168,12 @@ export class Live2DWebGLRenderer {
   private program: WebGLProgram;
   private manifest: RigManifest | null = null;
   private poseSel: Record<'L' | 'R', 'rest' | 'mid' | 'wave'> = { L: 'rest', R: 'rest' };
+  private gesture: { show: string | null; settle: number } = { show: null, settle: 0 };
+
+  /** 手勢差分（右手）：show = 'peace' | 'thumb' | 'chin' | null；settle = 落定角度（弧度） */
+  public setGesture(show: string | null, settle: number): void {
+    this.gesture = { show, settle };
+  }
   private parts: LoadedPart[] = [];
   private partMap = new Map<string, LoadedPart>();
   private disposed = false;
@@ -434,7 +440,14 @@ export class Live2DWebGLRenderer {
 
     let opacity = part.meta.opacity;
     // 手臂差分：前臂舉過水平後，從「垂下的手」換成 NB3 畫的「舉手、手掌朝前」那組
-    if (id.startsWith('wave') || id.startsWith('mid') || id.startsWith('arm_') || id.startsWith('forearm_')) {
+    const GEST = ['peace', 'thumb', 'chin'];
+    const gName = GEST.find((g) => id.startsWith(g + 'Upper') || id.startsWith(g + 'Fore'));
+    if (gName) {
+      opacity *= this.gesture.show === gName && this.partMap.has(gName + 'Fore_R') ? 1 : 0;
+    } else if (this.gesture.show && this.partMap.has(this.gesture.show + 'Fore_R') && id.endsWith('_R') &&
+      (id.startsWith('wave') || id.startsWith('mid') || id.startsWith('arm_') || id.startsWith('forearm_'))) {
+      opacity = 0;
+    } else if (id.startsWith('wave') || id.startsWith('mid') || id.startsWith('arm_') || id.startsWith('forearm_')) {
       const w = this.poseWeights(p, manifest, id.endsWith('_L'));
       // 上臂三組共用垂下那隻（差分的上臂常被畫成貼著身體，換圖時會像突然變小）；差分只換前臂與手掌
       if (id.startsWith('arm_')) opacity *= 1;
@@ -717,6 +730,21 @@ export class Live2DWebGLRenderer {
         y -= Math.abs(p.ParamRibbonSway) * 6.5 * tipPow;
         [x, y] = rotate2D(x, y, rootX, rootY, p.ParamRibbonSway * 0.16);
         [x, y] = evalBodyPoint(x, y, 0.96, true);
+      } else if (/^(peace|thumb|chin)(Upper|Fore)_R$/.test(id)) {
+        // 手勢差分：整隻手臂跟著身體走，前臂繞手肘做一點「落定」
+        const g = id.replace(/(Upper|Fore)_R$/, '');
+        const up = this.partMap.get(g + 'Upper_R');
+        const shX = (up ?? part).meta.pivot[0] * W;
+        const shY = (up ?? part).meta.pivot[1] * H;
+        if (id.includes('Fore') && Math.abs(this.gesture.settle) > 1e-4) {
+          [x, y] = rotate2D(x, y, part.meta.pivot[0] * W, part.meta.pivot[1] * H, this.gesture.settle);
+        }
+        [x, y] = rotate2D(x, y, shX, shY, (breath - 0.5) * 0.012);
+        const [liveShX, liveShY] = evalBodyPoint(shX, shY, 1.0, true);
+        const shRoll = bzRad * 0.52 * Math.min(1, 0.32 + 0.68 * calcUpperW(shY));
+        const [rx, ry] = rotate2D(x - shX, y - shY, 0, 0, shRoll);
+        x = liveShX + rx;
+        y = liveShY + ry;
       } else if (id === 'arm_R' || id === 'arm_L' || id === 'forearm_R' || id === 'forearm_L' || id.startsWith('wave') || id.startsWith('mid')) {
         const isLeft = id.endsWith('_L');
         const P = id.startsWith('wave') ? 'wave' : id.startsWith('mid') ? 'mid' : '';

@@ -377,12 +377,14 @@ if (SRC / "forearms.png").exists():
 # 舉手揮手的差分（有 wave/ 三張才做）：NB3 依主圖重畫「右手舉起、手掌朝前」，再拆成
 # wave_arm（整隻舉起的手）、wave_fore（前臂＋手，手肘端是圓弧蓋）、wave_hand（只有手掌，手腕往袖口裡延伸）。
 # 拆成上臂／前臂／手掌三層，左手用鏡像。角度慣例（角色右手）：0 = 垂直往下，正 = 往畫面左（往外）。
-def _pose_set(P):
+def _pose_set(P, mirror=True):
     """舉手類差分：layers/<P>/<P>_arm, _hand（, _fore）→ <P>Upper/Fore/Hand_R/L 部件＋原生角度。"""
-    if not all((SRC / P / f"{P}_{n}.png").exists() for n in ("arm", "hand")):
+    if not (SRC / P / f"{P}_arm.png").exists() or not ((SRC / P / f"{P}_hand.png").exists() or (SRC / P / f"{P}_fore.png").exists()):
         return {}, None
     _wl = lambda n: np.asarray(Image.open(SRC / P / f"{P}_{n}.png").convert("RGBA")).copy()
-    _WA, _WH = _wl("arm"), _wl("hand")
+    _WA = _wl("arm")
+    _HAS_HAND = (SRC / P / f"{P}_hand.png").exists()
+    _WH = _wl("hand") if _HAS_HAND else np.zeros_like(_WA)
     _am, _hm = _WA[..., 3] > 100, _WH[..., 3] > 100
     # V 字的分岔線：分岔點＝最低一列有兩段的位置，連到手肘最底點；線的外側（角色右手＝畫面左）是前臂
     if True:
@@ -413,18 +415,29 @@ def _pose_set(P):
     _dt = ndi.distance_transform_edt(_fm)
     _fx0, _fy0, _fx1, _fy1 = bbox(_fm)
     _r = float(np.percentile(_dt[_fm], 99.5))
-    # 手腕：手掌圖層藏在袖口裡的那截（手臂圖上那裡是黑色袖口）的中心；找不到就用手掌最下面 18%
-    _stub = _hm & _fm & (lum(_WA) < 90)
-    if _stub.sum() > 50:
-        _ys, _xs = np.nonzero(_stub)
+    if not _HAS_HAND:
+        # 沒有手掌圖層（手勢）：手肘＝前臂裡夠粗且最靠近上臂的點；手腕＝前臂裡離手肘最遠的點（只用來定方向）
+        _ug = _am & ~ndi.binary_dilation(_fm, iterations=3)
+        _ucy, _ucx = (np.array(np.nonzero(_ug)).mean(axis=1) if _ug.any() else (bbox(_am)[1], bbox(_am)[0]))
+        _ys, _xs = np.nonzero(_fm & (_dt > 0.85 * _r))
+        _i = np.argmin(np.hypot(_xs - _ucx, _ys - _ucy))
+        _ex, _ey = float(_xs[_i]), float(_ys[_i])
+        _ys, _xs = np.nonzero(_fm)
+        _i = np.argmax(np.hypot(_xs - _ex, _ys - _ey))
+        _wx, _wy = float(_xs[_i]), float(_ys[_i])
     else:
-        _hy0, _hy1 = bbox(_hm)[1], bbox(_hm)[3]
-        _ys, _xs = np.nonzero(_hm & (np.arange(H2)[:, None] > _hy1 - 0.18 * (_hy1 - _hy0)))
-    _wx, _wy = float(_xs.mean()), float(_ys.mean())
-    # 手肘：前臂圖層裡夠粗（圓弧蓋圓心附近）且離手腕最遠的點
-    _ys, _xs = np.nonzero(_fm & (_dt > 0.85 * _r))
-    _i = np.argmax(np.hypot(_xs - _wx, _ys - _wy))
-    _ex, _ey = float(_xs[_i]), float(_ys[_i])
+        # 手腕：手掌圖層藏在袖口裡的那截（手臂圖上那裡是黑色袖口）的中心；找不到就用手掌最下面 18%
+        _stub = _hm & _fm & (lum(_WA) < 90)
+        if _stub.sum() > 50:
+            _ys, _xs = np.nonzero(_stub)
+        else:
+            _hy0, _hy1 = bbox(_hm)[1], bbox(_hm)[3]
+            _ys, _xs = np.nonzero(_hm & (np.arange(H2)[:, None] > _hy1 - 0.18 * (_hy1 - _hy0)))
+        _wx, _wy = float(_xs.mean()), float(_ys.mean())
+        # 手肘：前臂圖層裡夠粗（圓弧蓋圓心附近）且離手腕最遠的點
+        _ys, _xs = np.nonzero(_fm & (_dt > 0.85 * _r))
+        _i = np.argmax(np.hypot(_xs - _wx, _ys - _wy))
+        _ex, _ey = float(_xs[_i]), float(_ys[_i])
     if not (SRC / P / f"{P}_fore.png").exists():
         # 切線拆的前臂在手肘處是平的，圓心改用「手肘最底點往上半個袖寬」
         _r = float(np.percentile(_dt[_fm & (np.arange(H2)[:, None] < _cy - 60)], 99.5))
@@ -460,7 +473,7 @@ def _pose_set(P):
     _dfe = ndi.distance_transform_edt(_fm)
     _ov = _fm & _upper
     _fore_img[..., 3] = np.where(_ov, _fore_img[..., 3] * np.clip(_dfe / 10.0, 0, 1), _fore_img[..., 3]).astype(np.uint8)
-    _hand_img = keep(_WH, _hm | (_WH[..., 3] > 0))
+    _hand_img = keep(_WH, _hm | (_WH[..., 3] > 0)) if _HAS_HAND else None
 
     def _ang(vx, vy):
         return float(np.arctan2(-vx, vy))
@@ -496,15 +509,22 @@ def _pose_set(P):
         return out
 
     _mx = lambda x: 2 * _cx2 - x
-    return {
-        f"{P}Upper_R": (_up_img, (_sx, _sy)), f"{P}Hand_R": (_hand_img, (_wx, _wy)), f"{P}Fore_R": (_fore_img, (_ex, _ey)),
-        f"{P}Upper_L": (_mirror(_up_img), (_mx(_sx), _sy)), f"{P}Hand_L": (_mirror(_hand_img), (_mx(_wx), _wy)),
-        f"{P}Fore_L": (_mirror(_fore_img), (_mx(_ex), _ey)),
-    }, _meta
+    out = {f"{P}Upper_R": (_up_img, (_sx, _sy)), f"{P}Fore_R": (_fore_img, (_ex, _ey))}
+    if _hand_img is not None:
+        out[f"{P}Hand_R"] = (_hand_img, (_wx, _wy))
+    if mirror:
+        out.update({k[:-2] + "_L": (_mirror(v[0]), (_mx(v[1][0]), v[1][1])) for k, v in list(out.items())})
+    return out, _meta
 
 WAVE, WAVE_META = _pose_set("wave")
 MID, MID_META = _pose_set("mid")
 WAVE.update(MID)
+# 手勢（按鍵／鏡頭觸發）：只做右手；上臂放頭髮後面，前臂＋手放最上層（才能擋在臉旁、下巴下）
+GESTURES = ("peace", "thumb", "chin")
+GEST_FRONT = {"chin"}  # 整隻手臂擋在身體與頭髮前面的手勢，上臂也放最上層
+GEST = {}
+for _g in GESTURES:
+    GEST.update(_pose_set(_g, mirror=False)[0])
 
 ear_R, ear_L = split_lr(L["ears"])
 side_R, side_L = split_lr(L["hair_sides"])
@@ -544,6 +564,7 @@ layers = [
     ("body_inner", BI, 8), ("neck_shadow", neck_shadow(), 6), ("skirt_pleated", L["skirt"], 10),
     ("jacket_torso", L["cardigan"], 10), *([("hip_pouch_ribbon_L", L["bag"], 10)] if "bag" in L else []),
     *[(pid, WAVE[pid][0], 10) for P in ("mid", "wave") for pid in (f"{P}Upper_R", f"{P}Hand_R", f"{P}Fore_R", f"{P}Upper_L", f"{P}Hand_L", f"{P}Fore_L") if pid in WAVE],
+    *[(f"{g}Upper_R", GEST[f"{g}Upper_R"][0], 10) for g in GESTURES if f"{g}Upper_R" in GEST and g not in GEST_FRONT],
     ("ear_R", ear_R, 6), ("ear_L", ear_L, 6), ("face_base", L["face_base_v2"], 10), ("nose", nose_img, 4),
     ("eye_R_sclera", eR["sclera"], 6), ("eye_L_sclera", eL["sclera"], 6),
     ("eye_R_iris", eR["iris"], 6), ("eye_L_iris", eL["iris"], 6),
@@ -558,6 +579,8 @@ layers = [
     ("mouth_lip_open", lip_open, 6), ("mouth_pout", pout_img, 6), ("mouth_closed", mouth_closed, 6),
     ("brow_R", brow_R_img, 6), ("brow_L", brow_L_img, 6),
     ("hair_side_R", side_R, 10), ("hair_side_L", side_L, 10), ("hair_bangs", bangs, 10), ("ahoge", ahoge, 8),
+    *[(f"{g}Upper_R", GEST[f"{g}Upper_R"][0], 10) for g in GESTURES if f"{g}Upper_R" in GEST and g in GEST_FRONT],
+    *[(f"{g}Fore_R", GEST[f"{g}Fore_R"][0], 10) for g in GESTURES if f"{g}Fore_R" in GEST],
 ]
 if NO_BAG:
     layers = [t for t in layers if t[0] != "hip_pouch_ribbon_L"]
@@ -603,6 +626,7 @@ pivots = {
     "arm_R": arm_pivot(arm_R[..., 3] > 100, True), "arm_L": arm_pivot(arm_L[..., 3] > 100, False),
     **{f"forearm_{_s}": cpt(_e[0], _e[1]) for _s, _e in ELBOW.items()},
     **{pid: cpt(*v[1]) for pid, v in WAVE.items()},
+    **{pid: cpt(*v[1]) for pid, v in GEST.items()},
     "body_inner": neckPivot, "neck_shadow": [chin_X / CW, (chin_Y - 11) / CH],
     "skirt_pleated": top_pivot(A["skirt"], 10), "jacket_torso": top_pivot(A["cardigan"], 50),
     **({"hip_pouch_ribbon_L": top_pivot(A["bag"], 0)} if "bag" in A else {}),
@@ -629,7 +653,9 @@ parts = []
 for z, (pid, _, _) in enumerate(layers):
     if pid not in saved:
         continue
-    if pid in WAVE:
+    if pid in GEST:
+        r = {"name": "Gesture " + pid, "nameZh": "", "group": "body", "meshCols": 6, "meshRows": 8}
+    elif pid in WAVE:
         _P = "wave" if pid.startswith("wave") else "mid"
         r = {"name": ("Right" if pid.endswith("R") else "Left") + (" Waving " if _P == "wave" else " Half-raised ") + {"Upper": "Upper Arm", "Fore": "Forearm", "Hand": "Hand"}[pid[len(_P):-2]],
              "nameZh": "", "group": "body", "meshCols": 6, "meshRows": 8}
@@ -657,6 +683,8 @@ ZH = {
     "waveUpper_L": "左手揮手・上臂", "waveFore_L": "左手揮手・前臂", "waveHand_L": "左手揮手・手掌",
     "midUpper_R": "右手抬到一半・上臂", "midFore_R": "右手抬到一半・前臂", "midHand_R": "右手抬到一半・手掌",
     "midUpper_L": "左手抬到一半・上臂", "midFore_L": "左手抬到一半・前臂", "midHand_L": "左手抬到一半・手掌",
+    "peaceUpper_R": "比V・上臂", "peaceFore_R": "比V・前臂與手", "thumbUpper_R": "比讚・上臂", "thumbFore_R": "比讚・前臂與手",
+    "chinUpper_R": "托腮・上臂", "chinFore_R": "托腮・前臂與手",
     "body_inner": "襯衫、脖子與腿", "neck_shadow": "下巴頸部陰影", "skirt_pleated": "咖啡色 A 字裙",
     "jacket_torso": "鼠尾草綠針織外套", "hip_pouch_ribbon_L": "帆布斜背包", "ear_R": "右耳", "ear_L": "左耳",
     "face_base": "臉部底模（無五官）", "nose": "鼻子",
@@ -699,7 +727,7 @@ Image.fromarray(to_canvas_img(L["master"])).save(OUT / "master_front.png")
 print(f"寫出 {len(parts)} 層；chin=({chin_X:.0f},{chin_Y:.0f}) neckBaseY={neck_base_y:.0f} 眼R={eR['center']} 眼L={eL['center']}")
 
 # ---------------------------------------------------------------- 驗證合成圖：左 中性、右 閉眼＋張嘴＋星星眼
-_WAVE_IDS = set(WAVE)
+_WAVE_IDS = set(WAVE) | set(GEST)
 neutral_skip = _WAVE_IDS | {"eye_R_closed", "eye_L_closed", "eye_R_starry", "eye_L_starry", "mouth_cavity", "mouth_tongue",
                 "mouth_teeth", "mouth_lip_open", "mouth_pout", "neck_shadow"}
 alt_skip = _WAVE_IDS | {"eye_R_iris", "eye_L_iris", "eye_R_sclera", "eye_L_sclera", "eye_R_highlight_main", "eye_L_highlight_main",
