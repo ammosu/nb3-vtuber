@@ -35,6 +35,34 @@ function getIsMobileViewport(): boolean {
   return window.innerWidth < 1024;
 }
 
+/**
+ * 直播模式：網址加 ?obs=1
+ *   bg=magenta（預設，OBS 色度去背用；薄荷綠頭髮離綠幕太近）／green／blue／transparent（OBS 瀏覽器來源用）／任意色碼如 bg=ff00ff
+ *   track=1 自動開面捕、hands=1 再開追手、zoom=0.88、y=-0.06（畫面位置）
+ * 介面全部隱藏，只留角色；W／Q 揮手快捷鍵照常可用。
+ */
+const OBS_PARAMS = (() => {
+  const q = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
+  if (q.get('obs') !== '1') return null;
+  const num = (k: string) => {
+    const v = parseFloat(q.get(k) ?? '');
+    return Number.isFinite(v) ? v : null;
+  };
+  const bgName = (q.get('bg') ?? 'magenta').toLowerCase();
+  const named: Record<string, string> = { magenta: '#ff00ff', green: '#00b140', blue: '#0047bb' };
+  const bg =
+    bgName === 'transparent'
+      ? 'transparent'
+      : named[bgName] ?? (/^[0-9a-f]{6}$/.test(bgName) ? `#${bgName}` : '#ff00ff');
+  return {
+    bg,
+    track: q.get('track') === '1',
+    hands: q.get('hands') === '1',
+    zoom: num('zoom'),
+    y: num('y'),
+  };
+})();
+
 export function App() {
   const { t } = useI18n();
   const [activeCharacterId, setActiveCharacterId] = useState<StudioCharacter['id']>('langcore');
@@ -52,10 +80,10 @@ export function App() {
     showMeshWireframe: false,
     showPivots: false,
     showBounds: false,
-    backgroundStyle: 'studio',
-    zoom: getIsMobileViewport() ? 1.18 : 0.88,
+    backgroundStyle: OBS_PARAMS ? (OBS_PARAMS.bg === 'transparent' ? 'transparent' : 'chroma') : 'studio',
+    zoom: OBS_PARAMS?.zoom ?? (getIsMobileViewport() ? 1.18 : 0.88),
     panX: 0,
-    panY: getIsMobileViewport() ? -0.02 : -0.06,
+    panY: OBS_PARAMS?.y ?? (getIsMobileViewport() ? -0.02 : -0.06),
   }));
 
   const [physicsConfig, setPhysicsConfig] = useState<PhysicsConfig>({
@@ -280,6 +308,13 @@ export function App() {
     };
     window.addEventListener('pointermove', onPointerMove);
     return () => window.removeEventListener('pointermove', onPointerMove);
+  }, []);
+
+  // 直播模式：透明背景要讓整頁透明；模型載好後依網址自動開面捕／追手
+  useEffect(() => {
+    if (!OBS_PARAMS) return;
+    document.documentElement.classList.add('obs-page');
+    if (OBS_PARAMS.bg === 'transparent') document.documentElement.classList.add('obs-transparent');
   }, []);
 
   // 揮手快捷鍵：W＝角色右手（畫面左）、Q＝左手；在輸入框裡打字時不觸發
@@ -665,6 +700,17 @@ export function App() {
     }
   }, [startWebcam, showToast, t.toastCameraFailed]);
 
+  // 直播模式：模型載好後依網址自動開面捕／追手
+  const obsStartedRef = useRef(false);
+  useEffect(() => {
+    if (!OBS_PARAMS || loading || obsStartedRef.current) return;
+    obsStartedRef.current = true;
+    void (async () => {
+      if (OBS_PARAMS.hands) await handleToggleHandTracking();
+      else if (OBS_PARAMS.track) await startWebcam();
+    })();
+  }, [loading, startWebcam, handleToggleHandTracking]);
+
   const handleChangeMode = useCallback(
     (mode: TrackingMode) => {
       setTrackingMode(mode);
@@ -889,22 +935,25 @@ export function App() {
     }
   };
 
-  const stageBgClass =
-    renderOptions.backgroundStyle === 'transparent'
+  const stageBgClass = OBS_PARAMS
+    ? ''
+    : renderOptions.backgroundStyle === 'transparent'
       ? 'checker-backdrop'
       : renderOptions.backgroundStyle === 'studio'
         ? 'studio-stage-grid'
         : '';
 
   const stageBgStyle: React.CSSProperties =
-    renderOptions.backgroundStyle === 'dark'
+    OBS_PARAMS
+      ? { background: OBS_PARAMS.bg }
+      : renderOptions.backgroundStyle === 'dark'
       ? { background: 'radial-gradient(circle at 50% 40%, #17223a 0%, #090d16 100%)' }
       : renderOptions.backgroundStyle === 'chroma'
         ? { background: '#00b140' }
         : {};
 
   return (
-    <div className="relative w-screen h-[100dvh] overflow-hidden select-none">
+    <div className={`relative w-screen h-[100dvh] overflow-hidden select-none${OBS_PARAMS ? ' obs-mode' : ''}`}>
       {/* Desktop Chrome (>= 1024px) */}
       {!isMobile && (
         <>

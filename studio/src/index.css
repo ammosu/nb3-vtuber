@@ -297,3 +297,18 @@ input[type="range"].studio-slider:active::-webkit-slider-thumb {
   background-size: 32px 32px;
   mask-image: radial-gradient(ellipse 75% 75% at 50% 48%, black 35%, transparent 100%);
 }
+
+/* 直播模式（?obs=1）：只留角色畫布。介面用透明度藏起來而不是移除——面捕的 <video> 在介面裡，拿掉會停止追蹤 */
+.obs-mode > :not(main),
+.obs-mode main > :not(canvas) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.obs-mode main {
+  cursor: none;
+}
+html.obs-transparent,
+html.obs-transparent body,
+html.obs-transparent #root {
+  background: transparent !important;
+}

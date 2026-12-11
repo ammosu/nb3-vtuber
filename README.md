@@ -12,6 +12,29 @@
 
 ![](docs/demo.gif) ![](docs/wave.gif)
 
+## 用 OBS 直播
+
+網址加 `?obs=1` 就是直播畫面：介面全部藏起來，只剩角色。
+
+```
+https://ammosu.github.io/nb3-vtuber/?obs=1&track=1&hands=1
+```
+
+| 參數 | 作用 |
+|---|---|
+| `track=1` | 開啟後自動開面捕 |
+| `hands=1` | 自動開面捕＋追手 |
+| `bg=` | 背景：`magenta`（預設）、`green`、`blue`、`transparent`，或色碼如 `bg=ff00ff` |
+| `zoom=`、`y=` | 角色大小與上下位置，例如 `zoom=1.2&y=-0.15` 放大到上半身 |
+
+接進 OBS 的做法：
+
+1. **視窗擷取（最穩）**：用 Chrome 開上面的網址並允許攝影機，OBS 加「視窗擷取」選這個視窗，再加「色彩鍵」濾鏡，鍵色選洋紅。
+   - 角色是薄荷綠頭髮，跟綠幕顏色太近，用綠幕去背會連頭髮一起去掉，所以預設背景是洋紅。
+   - 這個 Chrome 視窗不要縮到最小，被完全蓋住時 Chrome 會降低更新頻率。
+   - 視窗在前景時按 `W`／`Q` 可以揮手。
+2. **瀏覽器來源（背景透明、不用去背）**：網址改成 `bg=transparent`。OBS 的瀏覽器來源預設不能開攝影機，要用 `--enable-media-stream` 參數啟動 OBS 才能面捕。
+
 ## 流程
 
 1. **主圖**：NB3 依「VTuber 用」的條件出 4 張候選（見 `docs/candidates.jpg`），挑 4 號。
