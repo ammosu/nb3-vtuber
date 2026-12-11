@@ -11,8 +11,8 @@
 export type GestureName = 'peace' | 'thumb' | 'chin';
 
 const HOLD_SECONDS = 2.6; // 按鍵觸發時維持多久
-const LIFT_SECONDS = 0.22; // 先把手抬到一半的時間
-const DROP_SECONDS = 0.25; // 收手：換回一般的手、放下
+const LIFT_SECONDS = 0.4; // 先把手抬到一半的時間
+const DROP_SECONDS = 0.4; // 收手：換回一般的手、放下
 const LAUGH_SECONDS = 2.2;
 
 export interface GestureFrame {
@@ -93,12 +93,12 @@ export class GestureController {
       } else {
         out.show = this.active.name;
         out.armR = { ...this.midPose };
-        // 落定：一開始偏 0.22 弧度，阻尼回正
+        // 落定：一開始偏 0.16 弧度，慢慢阻尼回正（太快會像抽動）
         const u = t - LIFT_SECONDS;
-        out.settle = 0.22 * Math.exp(-u * 9) * Math.cos(u * 18);
+        out.settle = 0.16 * Math.exp(-u * 5) * Math.cos(u * 9);
       }
       expr = this.active.name;
-      exprAmt = smoothstep(t / 0.3);
+      exprAmt = smoothstep(t / 0.5);
     } else if (this.releasing) {
       const t = (nowMs - this.releasing.start) / 1000;
       if (t < DROP_SECONDS) {
